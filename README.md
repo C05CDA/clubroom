@@ -16,6 +16,12 @@ Press **F** for fullscreen or **M** for the game menu. The host can switch every
 
 Relay is an original simulation. Its directional sound follows the openings between rooms, with frequency-dependent attenuation and a longer local decay in the tiled washroom. These parameters are estimates. Every listener renders their own position from the same stereo mix.
 
+## Watch the DJ
+
+Guests can select **Watch DJ** to join the platform. Choose **All** for the whole setup, **A**, **Mixer** or **B** for a close-up, or **Crowd** to look out over the floor. Drag to look around. **Exit booth** returns you to your previous spot in the same club.
+
+Guests see both decks’ playback, BPM, progress, tempo, EQ, channel levels, cue presses, sync and crossfader movement, including changes made via MIDI. The camera controls are local. Private headphone audio stays with the DJ.
+
 ## Mix from the booth
 
 Press **Sync** on the incoming deck to follow the other deck's tempo and nearest beat. Start playback to engage a paused follower. A lit Sync button indicates the follower. Sync works best with steady tempos and does not align song sections. Manual tempo, grid or seek edits release sync. **×2** and **÷2** reinterpret the grid without changing playback speed. Pause on a kick and press **Beat here** to reset beat one. The amber line marks the playhead and the millisecond readout shows the nearest beat difference.

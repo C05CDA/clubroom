@@ -110,7 +110,13 @@ function speaker() {
 }
 function update() {
   const [span, sy, sz] = speaker();
-  const y = inBooth ? 2.77 : 1.67;
+  const y = inBooth
+    ? window.rackView === "Crowd"
+      ? 2.77
+      : window.rackView === "All"
+        ? 3.46
+        : 3.18
+    : 1.67;
   $("place").textContent = r.name + " / " + area();
   look(x, y, z, yaw, pitch);
   $("deg").textContent = Math.round(yaw / rad) + "°";

@@ -316,3 +316,47 @@ body.mixing #console {
     display: none;
   }
 }
+#angles {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 18px;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  background: var(--glass);
+  white-space: nowrap;
+}
+#angles button {
+  font: bold 12px monospace;
+  text-transform: uppercase;
+  padding: 9px 13px;
+}
+#angles button[aria-pressed="true"] {
+  background: var(--mint);
+  color: #141428;
+}
+body:has(#angles:not([hidden])) #actions {
+  display: none;
+}
+.mixing #angles {
+  bottom: auto;
+  top: 76px;
+}
+@media (max-width: 950px) {
+  .mixing #angles {
+    right: 6px;
+    left: auto;
+    transform: none;
+    top: 100px;
+  }
+  #angles button {
+    padding: 7px;
+  }
+}
+@media (max-width: 530px) {
+  .mixing #angles {
+    top: 144px;
+  }
+}

@@ -1,3 +1,5 @@
+import { hardware } from "./hardware.js";
+let animateHardware;
 import { clubRig } from "./lighting.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -360,49 +362,7 @@ function venue(r, count) {
   const scale = large ? 1.82 : 1;
   box(0, 0.55, sz * 0.5, stage, 1.1, sz);
   box(0, 1.53, 2.22, 3.2, 0.88, 1.12);
-  for (const side of sides) {
-    box(side * 0.94, 2.01, 2.22, 0.96, 0.095, 1.04, steel);
-    for (const [rad, y, color] of [
-      [0.35, 2.075, black],
-      [0.29, 2.09, side > 0 ? cyan : pink],
-      [0.27, 2.1, black],
-      [0.084, 2.12, steel],
-    ])
-      add(
-        new T.CylinderGeometry(rad, rad, 0.02, 16),
-        side * 0.94,
-        y,
-        2.25,
-        color,
-        1,
-      );
-    for (let i = 0; i < 4; i++)
-      box(
-        side * (0.65 + i * 0.18),
-        2.08,
-        1.84,
-        0.12,
-        0.02,
-        0.08,
-        i === 1 ? amber : cyan,
-        1,
-      );
-  }
-  for (let i = -3; i <= 3; i++) {
-    box(i * 0.105, 2.005, 2.22, 0.023, 0.04, 0.68, steel);
-    box(i * 0.105, 2.04, 2.04 + 0.14 * Math.sin(i), 0.08, 0.04, 0.065, ivory);
-    for (let j = 0; j < 4; j++)
-      box(
-        i * 0.105,
-        2.05,
-        2.34 + j * 0.074,
-        0.05,
-        0.05,
-        0.04,
-        j === 3 ? amber : cyan,
-        1,
-      );
-  }
+  animateHardware = hardware(scene);
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
   if (!r.hall)
     for (let j = -13; j <= 13; j++) {
@@ -586,11 +546,18 @@ window.build = (r, mode, count) => {
 };
 function resize() {
   let { clientWidth: w, clientHeight: h } = canvas;
-  const ratio = Math.min(1, 252 / h, 640 / w);
+  const focus = window.rackView && window.rackView !== "Crowd";
+  const ratio = focus
+    ? Math.min(1, 480 / h, 1024 / w)
+    : Math.min(1, 252 / h, 640 / w);
   renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false);
 
   camera.aspect = w / h;
-  camera.fov = Math.max(63, Math.min(103, 112 / camera.aspect));
+  camera.fov = focus
+    ? window.rackView === "All"
+      ? Math.max(63, (Math.atan(1.12 / camera.aspect) * 360) / Math.PI)
+      : Math.max(60, (Math.atan(0.46 / camera.aspect) * 360) / Math.PI)
+    : Math.max(63, Math.min(103, 112 / camera.aspect));
   camera.updateProjectionMatrix();
   if (pose) window.look(...pose);
 }
@@ -600,6 +567,7 @@ window.look = (x, y, z, yaw, pitch) => {
   camera.rotation.set(pitch, -yaw, 0, "YXZ");
   dirty = true;
 };
+window.resizeBooth = resize;
 new ResizeObserver(resize).observe(canvas);
 resize();
 
@@ -720,7 +688,13 @@ window.syncPeople = (list, dj, op) => {
 let stride = 0;
 window.updateGuests = (dt, hit, energy) => {
   stride += dt;
+  const equipment = camera.position.z < 6 && window.mixerState?.();
+  if (equipment && camera.position.z < 6) {
+    animateHardware(equipment, dt);
+    dirty = true;
+  }
   for (const { body, arms, legs, p } of avatars.values()) {
+    body.visible = !(window.rackView && (p.booth || p.watching));
     const ease = 1 - Math.exp(-dt * 13);
     const walk = Math.min(
       1,
@@ -733,7 +707,7 @@ window.updateGuests = (dt, hit, energy) => {
     const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const swing = motion ? Math.sin(stride * 6) : 0;
     const bounce = p.dance && motion ? 0.09 * (swing + 1) + 0.14 * hit : 0;
-    body.position.y = p.booth ? 1.1 + bounce * 0.22 : bounce;
+    body.position.y = p.booth || p.watching ? 1.1 + bounce * 0.22 : bounce;
     body.rotation.z = p.dance ? swing * 0.13 : 0;
     for (let j = 0; j < 2; j++) {
       arms[j].rotation.z =

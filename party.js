@@ -81,12 +81,17 @@
   };
   function pose(id, v) {
     if (!v || ![v.x, v.z, v.yaw].every(Number.isFinite)) return;
+    const watching = id !== hostId && !!v.watching;
     return {
+      watching,
       id,
       name: validName(v.name) || "Guest",
-      x: clamp(v.x, -8.28, 8.28),
-      z:
-        id === hostId && v.booth
+      x: watching
+        ? (v.x < 0 ? -1 : 1) * clamp(Math.abs(v.x), 0.85, 3.8)
+        : clamp(v.x, -8.28, 8.28),
+      z: watching
+        ? 1.12
+        : id === hostId && v.booth
           ? 1.04
           : clamp(v.z, 3.6, window.venueKey === "relay" ? 39.2 : 26.46),
       booth: id === hostId && !!v.booth,
@@ -99,8 +104,9 @@
   function self() {
     return {
       id: me,
-      x,
-      z,
+      watching: !!window.watching,
+      x: window.watching ? 1.2 : x,
+      z: window.watching ? 1.12 : z,
       yaw,
       dance: dancing,
       style,
@@ -194,6 +200,7 @@
     const cue = onAir ? showState() : {};
     delete cue.flash;
     const packet = {
+      equipment: window.mixerState?.(),
       venue: window.venueKey,
       players,
       operator,
@@ -260,6 +267,10 @@
       const p = pose(link.peer, v?.pose);
       if (!p) return;
       p.name = entry.alias ??= p.name;
+      if (p.watching) {
+        const index = [...links.keys()].indexOf(link.peer);
+        p.x = (index % 2 ? -1 : 1) * (0.9 + 0.74 * Math.floor(index / 2));
+      }
       entry.player = p;
       if (link.peer === operator) applyLights(v.lights);
     });
@@ -282,6 +293,7 @@
   function receive(packet) {
     if (!packet || !Array.isArray(packet.players)) return;
     window.switchClub?.(packet.venue);
+    window.receiveMixer?.(packet.equipment);
     if (operator !== packet.operator) {
       operator = packet.operator;
       permissions();

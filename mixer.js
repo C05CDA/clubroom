@@ -35,6 +35,7 @@ function makeDeck(id) {
   $(id + "Play").onclick = () => toggle(d);
   $(id + "Cue").onclick = () => {
     pauseDeck(d);
+    d.cueUntil = performance.now() + 300;
     d.offset = d.cue;
   };
   $(id + "Set").onclick = () => {
@@ -418,29 +419,37 @@ function draw() {
   }
 }
 function booth(show) {
-  if (!DJ) return;
+  if (show && !inBooth) returnSpot = { x, z, yaw, pitch, room: r };
   halt();
-  document.body.classList.toggle("mixing", show);
+  document.body.classList.toggle("mixing", show && DJ);
   inBooth = show;
-  window.atDecks = show;
-  $("console").hidden = !show;
+  window.atDecks = DJ && show;
+  window.watching = !DJ && show;
+  $("angles").hidden = !show;
+  if (!show) {
+    window.rackView = null;
+    window.resizeBooth();
+  }
+  $("console").hidden = !show || !DJ;
   for (const el of document.querySelectorAll("article,footer,aside,#stick"))
     el.hidden = show;
-  $("booth").textContent = show ? "Exit booth" : "DJ booth";
+  $("booth").textContent = show ? "Exit booth" : DJ ? "DJ booth" : "Watch DJ";
   if (show) {
     $("boothVol").value = $("vol").value;
-    x = 0;
-    z = 1.04;
-    yaw = Math.PI;
-    pitch = -0.17;
-    update();
+    focusRack(window.rackView || (DJ ? "Crowd" : "All"));
   } else {
     if (phones) monitor(null);
-    choose(0, true);
+    if (returnSpot?.room === r) {
+      ({ x, z, yaw, pitch } = returnSpot);
+      update();
+    } else choose(0, true);
   }
   draw();
 }
-$("booth").hidden = !DJ;
+if (!DJ) {
+  $("booth").textContent = "Watch DJ";
+  $("booth").onclick = () => booth(!inBooth);
+}
 if (DJ) {
   demoBuffer = demo();
   decks.push(makeDeck("A"), makeDeck("B"));
@@ -562,4 +571,61 @@ if (DJ) {
     msg("Mapping cleared");
   };
   $("mapping").onclose = () => (learning = false);
+}
+
+// No audio, filenames or monitor routing in equipment updates.
+window.mixerState = () =>
+  DJ
+    ? {
+        cross: +$("cross").value / 100,
+        decks: decks.map((d) => ({
+          level: +$(d.id + "Level").value / 100,
+          eq: ["High", "Mid", "Low"].map((k) => {
+            const db = +$(d.id + k).value;
+            return db / (db < 0 ? 24 : 9);
+          }),
+          tempo: (d.rate - 0.8) / 0.4,
+          bpm: d.score ? Math.round((600 * d.rate) / d.score.period) / 10 : 0,
+          progress: d.clip ? position(d) / d.clip.duration : 0,
+          play: !!d.node,
+          sync: !!d.locked,
+          cue: performance.now() < d.cueUntil,
+        })),
+      }
+    : window.remoteMixer;
+window.receiveMixer = (state) => {
+  if (DJ || !Array.isArray(state?.decks) || state.decks.length !== 2) return;
+  const number = (v, min = 0, max = 1) =>
+    Number.isFinite(v) ? clamp(v, min, max) : 0;
+  window.remoteMixer = {
+    cross: number(state.cross),
+    decks: state.decks.map((d) => ({
+      level: number(d?.level),
+      tempo: number(d?.tempo),
+      bpm: number(d?.bpm, 0, 999),
+      progress: number(d?.progress),
+      eq: [0, 1, 2].map((i) => number(d?.eq?.[i], -1, 1)),
+      play: !!d?.play,
+      sync: !!d?.sync,
+      cue: !!d?.cue,
+    })),
+  };
+};
+let returnSpot;
+function focusRack(view) {
+  window.rackView = view;
+  window.resizeBooth();
+  x = view === "A" ? 0.97 : view === "B" ? -0.97 : 0;
+  z = view === "Crowd" ? 1.04 : view === "All" ? 1.08 : 1.78;
+  yaw = Math.PI;
+  pitch = view === "Crowd" ? -0.17 : view === "All" ? -0.79 : -1.20;
+  for (const button of $("angles").children)
+    button.setAttribute("aria-pressed", button.textContent === view);
+  update();
+}
+for (const view of ["Crowd", "All", "A", "Mixer", "B"]) {
+  const button = document.createElement("button");
+  button.textContent = view;
+  button.onclick = () => focusRack(view);
+  $("angles").append(button);
 }
