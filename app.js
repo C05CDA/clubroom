@@ -193,6 +193,8 @@ window.switchClub = (key) => {
   if (inBooth) booth(true);
   else if (window.guestMode) move(Math.random() * 4 - 2, 9 + Math.random() * 5);
 };
+const mapDepth = () => (r.arches ? 222 : 234);
+const mapZ = (depth) => 2 + (depth * mapDepth()) / r.d;
 const mapX = (a) =>
   r.arches ? 2 + ((a + 36) * 336) / 57 : 170 + (a * 336) / r.w;
 window.stageHeight = (a, b) =>
@@ -284,33 +286,33 @@ function drawMap() {
     for (const [a, b, c, d] of r.zones)
       m.fillRect(
         mapX(a),
-        2 + (c * 234) / r.d,
+        mapZ(c),
         mapX(b) - mapX(a),
-        ((d - c) * 234) / r.d,
+        ((d - c) * mapDepth()) / r.d,
       );
   }
   m.fillStyle = "#7fffea";
   for (const a of [-3.35, 3.35])
     m.fillRect(
       mapX(a - 0.9),
-      2 + (3 * 234) / r.d,
+      mapZ(3),
       mapX(1.8) - mapX(0),
-      (2 * 234) / r.d,
+      (2 * mapDepth()) / r.d,
     );
   if (r.walls) {
     m.fillStyle = "#ffbb77";
     for (const [a, b, c, d] of [...r.walls, ...r.furniture])
       m.fillRect(
         mapX(a),
-        2 + (c * 234) / r.d,
+        mapZ(c),
         Math.max(2, mapX(b) - mapX(a)),
-        Math.max(3, ((d - c) * 234) / r.d),
+        Math.max(3, ((d - c) * mapDepth()) / r.d),
       );
   }
   speakerMap(m, span, sy, sz);
   window.drawGuests?.(m);
   m.save();
-  m.translate(mapX(x), (z * 234) / r.d + 2);
+  m.translate(mapX(x), mapZ(z));
   m.rotate(yaw);
   m.fillStyle = "#9bd9ff40";
   m.beginPath();
@@ -405,7 +407,11 @@ for (const el of [$("map"), $("view")]) {
         r.arches
           ? ((e.clientX - b.left) / b.width) * 57 - 36
           : ((e.clientX - b.left) / b.width - 0.5) * r.w,
-        clamp(((e.clientY - b.top) / b.height) * r.d, 0.7, r.d * 0.98),
+        clamp(
+          ((((e.clientY - b.top) / b.height) * 240 - 2) * r.d) / mapDepth(),
+          0.7,
+          r.d * 0.98,
+        ),
       ];
       if (!r.arches)
         destination[0] = clamp(destination[0], -r.w * 0.46, r.w * 0.46);

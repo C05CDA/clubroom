@@ -36,12 +36,27 @@ function measureFeeds() {
 function speakerMap(m, span, sy, sz) {
   for (const { x, z, channel } of r.fills || []) {
     const u = mapX(x),
-      v = 2 + (z * 234) / r.d;
-    m.strokeStyle = m.fillStyle = "#ffc06e";
-    m.strokeRect(u - 4, v - 4, 8, 8);
-    m.globalAlpha = feeds[channel];
-    m.fillRect(u - 4, v - 4, 8, 8);
-    m.globalAlpha = 1;
+      v = mapZ(z);
+    // Keep a solid marker visible over the amber walls, even while paused.
+    const strength = feeds[channel];
+    m.save();
+    m.translate(u, v);
+    if (strength > 0) {
+      m.fillStyle = "#ccff6370";
+      m.beginPath();
+      m.arc(0, 0, 11 + strength * 5, 0, Math.PI * 2);
+      m.fill();
+    }
+    m.fillStyle = "#0b0c1c";
+    m.fillRect(-10, -10, 20, 20);
+    m.fillStyle = "#caff63";
+    m.fillRect(-7, -7, 14, 14);
+    m.fillStyle = "#15152b";
+    m.fillRect(-4, -4, 8, 8);
+    m.globalAlpha = strength;
+    m.fillStyle = "white";
+    m.fillRect(-4, -4, 8, 8);
+    m.restore();
   }
   const list = [["main", span, sy, sz], ...r.extra];
   if (r.h > 4 && !r.fullRange) list.push(["sub", 0, 0.67, sz]);

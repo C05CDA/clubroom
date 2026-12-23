@@ -189,7 +189,7 @@
     for (const p of players)
       if (p.id !== me) {
         m.fillStyle = p.id === (joining ? hostId : me) ? "#ffc466" : "#ff66cd";
-        m.fillRect(mapX(p.x) - 5, (p.z * 234) / r.d - 3, 10, 10);
+        m.fillRect(mapX(p.x) - 5, mapZ(p.z) - 5, 10, 10);
       }
   };
   function send(link, data) {

@@ -435,7 +435,6 @@ function arches(r, count) {
     }
   box(0, 4.75, 36, 18, 0.27, 20, black);
   sign("THE  103", 0, 3.48, 26.36, 5);
-  sign("YARD  →", -5, 2.76, 30.23, 3);
   sign("←  BOX   /   WC  →", 0, 2.32, 26.37, 6);
   sign("LOUNGE", -2.5, 2.95, 45.68, 2.8, Math.PI);
   box(-2.5, 4.73, 46, 3, 4.54, 0.32, steel);
