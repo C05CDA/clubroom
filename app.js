@@ -383,6 +383,7 @@ window.switchClub = (key) => {
   window.resetSocial?.();
   window.venueKey = key;
   r = clubs[key];
+  window.activities?.reset();
   $("venue").value = key;
   select();
   if (inBooth) booth(true);

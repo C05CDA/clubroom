@@ -609,3 +609,14 @@ body:has(#angles:not([hidden])) #actions {
     grid-area: 1 / 1 / 5 / 2;
   }
 }
+
+#shift { width:min(440px,93vw); max-height:87dvh; overflow:auto; border-top:3px solid #78fce6; }
+#shift .slip { padding:14px; background:#0b0c21; border-left:3px solid #ff7ca9; color:#ffe4a3; line-height:1.7; }
+#shift progress {width:100%;accent-color:#74ffed}
+#shift button,#takeBar,#nightShift {padding:9px 13px; margin:4px 4px 4px 0; min-height:40px;}
+#shift [data-op=serve],#shift [data-op=admit],#shift [data-op=talk],#takeBar {background:#74ffed;color:#11152b;}
+#shift [data-op=leave],#shift [data-op=refuse] {color:#ff90b3;}
+#activityNote {display:block; margin-top:12px; color:#81ffe2;}
+#taskHint {position:fixed; z-index:8; top:19%; left:50%; transform:translateX(-50%); max-width:76vw; padding:8px 12px; background:#101129e8; color:#ffe4a3; white-space:normal;}
+body:has(dialog[open]) #taskHint {display:none;}
+#shift h2 {clear:both; overflow-wrap:anywhere;} #shift .slip {margin:10px 0;} #shift button:disabled {opacity:.55;}

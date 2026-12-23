@@ -118,6 +118,11 @@
   $("useSpot").onclick = () => {
     if (inBooth || state.order) return;
     if (state.seat >= 0) return standUp();
+    if (window.activities?.prompt()) {
+      halt();
+      activities.use();
+      return;
+    }
     const b = nearBar();
     if (b) {
       halt();
@@ -146,6 +151,7 @@
     btn.onclick = () => {
       $("drinks").close();
       if (!nearBar()) return;
+      if (window.activities?.order(i + 1)) return;
       state.serving = i + 1;
       state.order = lxTime();
       state.drink = 0;
@@ -154,6 +160,12 @@
     };
     $("drinkList").append(btn);
   });
+  window.giveDrink = (type) => {
+    state.order = state.sip = 0;
+    state.drink = type;
+    remaining = type ? 4 : 0;
+    socialHUD();
+  };
   $("drinkCup").onclick = () => {
     if (!state.drink || remaining <= 0 || lxTime() - state.sip < 1.1) return;
     state.sip = lxTime();
@@ -168,11 +180,8 @@
         ? "Stand · E"
         : state.order
           ? "Serving…"
-          : nearBar()
-            ? "Order · E"
-            : nearSeat() >= 0
-              ? "Sit · E"
-              : "";
+          : window.activities?.prompt() ||
+            (nearBar() ? "Order · E" : nearSeat() >= 0 ? "Sit · E" : "");
     b.hidden = !label;
     b.disabled = !!state.order;
     if (b.textContent !== label) b.textContent = label;

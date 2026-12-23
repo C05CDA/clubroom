@@ -436,6 +436,7 @@
           <option value="tunnel">06 / Tunnel • Railway rave</option>
         </select></label
       >
+      <button id="nightShift">Night shift · Jobs & favors</button>
       <button id="closet">Edit character</button>
       <label
         ><input id="occlusion" type="checkbox" checked /> Sound shading behind
@@ -622,8 +623,16 @@
       <small>ON THE HOUSE</small>
       <h2>Bar menu</h2>
       <p>Choose a drink and stay by the counter for the handoff.</p>
-      <div id="drinkList"></div>
+      <div id="drinkList"></div><button id="takeBar">Work the bar</button>
+    </dialog>
+    <button id="taskHint" hidden></button>
+    <dialog id="shift">
+      <form method="dialog"><button style="float:right">Close ×</button></form>
+      <small id="shiftPoints"></small>
+      <div id="shiftBody"></div>
+      <output id="activityNote" aria-live="polite"></output>
     </dialog>
     <script src="social.js"></script>
+    <script src="activities.js"></script>
   </body>
 </html>

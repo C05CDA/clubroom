@@ -149,6 +149,11 @@
     };
   }
   window.localPose = self;
+  window.activityPlayers = () => [self(), ...Array.from(links.values(), e => e.player)];
+  window.sendActivity = (activity) => {
+    if (!joining) window.activities.decide(self(), activity);
+    else if (live) send(upstream, { activity, pose: self() });
+  };
   const owners = { A: me, B: me };
   const mask = (id) => ["A", "B"].filter((k) => owners[k] === id).join("");
   const mixerOwner = () => (owners.A === owners.B ? owners.A : me);
@@ -295,6 +300,7 @@
 
     const packet = {
       owners,
+      activities: window.activities?.snapshot(),
       reactionTime: window.dropTime,
       equipment: window.mixerState?.(),
       venue: window.venueKey,
@@ -388,6 +394,8 @@
         p.x = (index % 2 ? -1 : 1) * (0.9 + 0.74 * Math.floor(index / 2));
       }
       entry.player = p;
+      if (v.activity && links.get(link.peer) === entry)
+        window.activities?.decide(p, v.activity);
       if (link.peer === operator && v.lights) {
         applyLights(v.lights);
         releaseAt = seconds() + 0.8;
@@ -396,6 +404,7 @@
     function remove() {
       if (links.get(link.peer) !== entry) return;
       links.delete(link.peer);
+      window.activities?.remove(link.peer);
       if (mask(link.peer)) grant(me, mask(link.peer));
       entry.call?.close();
       if (operator === link.peer) {
@@ -436,6 +445,7 @@
     if (!Array.isArray(packet.players)) return;
     const handoff = operator !== packet.operator;
     window.switchClub?.(packet.venue);
+    window.activities?.receive(packet.activities);
     window.receiveMixer?.(packet.equipment);
     if (packet.owners) {
       const changed =

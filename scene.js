@@ -1270,13 +1270,18 @@ window.syncPeople = (list, dj, op) => {
       dirty = true;
     }
   for (const p of list) {
-    const role = p.assigned
-      ? "DJ " + p.assigned
-      : p.id === op
-        ? "LX"
-        : p.id === dj
-          ? "Host"
-          : "";
+    const job = window.activities?.job(p.id);
+    const role = job
+      ? job.k === "door"
+        ? "Door"
+        : "Bar"
+      : p.assigned
+        ? "DJ " + p.assigned
+        : p.id === op
+          ? "LX"
+          : p.id === dj
+            ? "Host"
+            : "";
     let a = avatars.get(p.id);
     if (
       !a ||
@@ -1318,7 +1323,8 @@ window.updateGuests = (dt, hit, energy) => {
   const cast = [...avatars.values()];
   if (follow && localAvatar) cast.push(localAvatar);
   for (const actor of cast) {
-    const { body, arms, legs, p } = actor;
+    const { body, arms, legs } = actor;
+    const p = window.activities?.worker(actor.p) ?? actor.p;
     body.visible =
       !(window.rackView && (p.booth || p.watching)) &&
       Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > 0.52;
@@ -1370,6 +1376,7 @@ window.updateGuests = (dt, hit, energy) => {
       for (let j = 0; j < 2; j++)
         arms[j].rotation.z =
           (j ? 1 : -1) * (p.reaction === "❤️" ? 3.42 : 2.6 + swing * 0.28);
+    if (p !== actor.p) arms[0].rotation.x = 1 + 0.22 * swing;
     if (p.seat >= 0) seatPose(actor);
     else for (const shin of actor.shins) shin.rotation.x = 0;
     carry(actor, p.drink, window.lxTime() - p.sip);
@@ -1476,6 +1483,51 @@ function staff(r) {
     { x: ex + (r.arches ? 1.4 : -1.6), z: ez - 0.65, outfit: "20342" },
     "",
   );
+  const mika = avatar(
+    {
+      x: ex + (r.arches ? 2 : 1.55),
+      z: ez - (r.arches ? 1.35 : 1.2),
+      name: "Mika · ?",
+      outfit: "15232",
+    },
+    "",
+  );
+  const sol = avatar(
+    { x: -2.7, z: 6.4, name: "Sol · Cable", outfit: "33214" },
+    "",
+  );
+  const phone = new T.Mesh(
+    new T.BoxGeometry(0.21, 0.36, 0.055),
+    new T.MeshBasicMaterial({ color: 0x74ffec }),
+  );
+  phone.position.set(2.6, 0.6, 10);
+  scene.add(phone);
+  const clients = r.bars.map((b) =>
+    avatar(
+      { x: b.counter - b.side * 0.85, z: b.from + 0.48, outfit: "13245" },
+      "",
+    ),
+  );
+  const line = [0, 1, 2].map((i) =>
+    avatar(
+      {
+        x: ex + (r.arches ? 0.9 + i * 0.83 : 0),
+        z: ez - (r.arches ? 0 : 0.45 + i * 0.79),
+        outfit: ["33102", "20315", "05312"][i],
+      },
+      "",
+    ),
+  );
+  const arrivals = [0, 1, 2, 3].map((i) =>
+    avatar(
+      {
+        x: (i % 2 ? 1 : -1) * 4.7,
+        z: 9 + Math.floor(i / 2) * 3,
+        outfit: ["33102", "20315", "05312", "12542"][i],
+      },
+      "",
+    ),
+  );
   const crewBadge = new T.Mesh(
     new T.BoxGeometry(0.27, 0.064, 0.03),
     new T.MeshBasicMaterial({ color: 0xbaff57 }),
@@ -1485,6 +1537,31 @@ function staff(r) {
   const seated = new Map();
   return (now, people, players, dt) => {
     const clock = still.matches ? 0 : now;
+    const night = window.activities?.snapshot();
+    const favor = night?.quests[window.localPose?.().id];
+    sol.body.visible = favor?.kind === 1 && !favor.done;
+    phone.visible = favor?.kind === 0 && !favor.done;
+    phone.rotation.y = clock * 2;
+    phone.position.y = 0.6 + 0.12 * Math.sin(clock * 3);
+    mika.arms[1].rotation.x = 1.9 + 0.32 * Math.sin(clock * 2);
+    guard.body.visible = !night?.jobs.door;
+    line.forEach(({ body, arms }, i) => {
+      body.visible = !!night?.jobs.door;
+      body.rotation.y = r.arches ? Math.PI / 2 : Math.PI;
+      arms[0].rotation.x = 0.55 + 0.23 * Math.sin(clock + i);
+    });
+    arrivals.forEach(({ body, arms }, i) => {
+      body.visible = i < (night?.arrivals.length || 0);
+      body.position.y = 0.05 * Math.sin(clock * 6 + i);
+      body.rotation.z = 0.09 * Math.cos(clock * 3 + i);
+      arms[0].rotation.x = 1.8 + 0.55 * Math.sin(clock * 4 + i);
+    });
+    clients.forEach(({ body, arms }, i) => {
+      const job = night?.jobs[i];
+      body.visible = !!job && !job.customer;
+      body.rotation.y = (-r.bars[i].side * Math.PI) / 2;
+      arms[0].rotation.x = 0.85 + 0.25 * Math.sin(clock * 2);
+    });
     guard.body.rotation.y =
       (r.arches ? -Math.PI / 2 : 0) + 0.38 * Math.sin(clock * 0.53);
     guard.arms[0].rotation.x = 0.38 + 0.2 * Math.sin(clock * 0.92);
@@ -1531,6 +1608,7 @@ function staff(r) {
         seated.delete(id);
       }
     for (const { a, bar: b, center, width, i, n } of crew) {
+      a.body.visible = !(i === 0 && night?.jobs[r.bars.indexOf(b)]);
       const order = visitors.find(
         (p) =>
           Math.abs(p.x - b.counter) < 2 &&

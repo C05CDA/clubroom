@@ -112,3 +112,13 @@ Run `npm ci`, `npm run build`, `node test.mjs`, then `python -m http.server 8080
 NPCs share a room clock and follow staggered 80–120 minute schedules. Friends meet twice per cycle, with separate trips to the bar roughly every 40–60 minutes where available. Relay and Arches include one washroom visit per cycle. Pulse has a rear bar and sofas, and Afterglow includes the forest bar and campfire. Routines start in progress.
 
 The host sets the crowd limit. Visitors head to exits and return on staggered schedules. A small subset of dancers react to analyzed drops, with at least 24 seconds between reactions. Nearby people make room for players, so exact positions can differ slightly across clients. Reduced motion freezes the routines.
+
+## Night shift
+
+Open **Menu → Night shift** for shortcuts, or walk to a station and press **E** or tap the nearby action. Closing the panel keeps your shift active. Select **End shift** or walk away to let the regular staff resume. Solo players, hosts and guests use the same controls.
+
+- **Bar** — choose **Work the bar**. Add ingredients in the displayed order and serve within 30 seconds. A correct drink earns 3 points, or 5 in the first 15 seconds. Players can order from the regular menu while someone works. Stay at the counter for delivery. Each counter supports one player bartender.
+- **Entrance** — choose **Work the door**. Compare the ID and ticket names, venue code, scan status and VIP list. Admit valid guests while there is space. Correct decisions earn 3 points. The four extra NPC guest spots each last one minute. Door decisions never restrict invited players.
+- **Mika** — talk to Mika by the entrance to accept a random favor. Recover the glowing phone, deliver a cable to Sol, or bring spring water. Return to Mika for 10 points. Tap the objective to see shortcuts or abandon a favor.
+
+The host resolves actions, timers and station ownership. Favors belong to individual players. Changing venue clears active shifts, orders and favors. Points last for the current session. Run `node activities.test.mjs` to check the activity rules.
