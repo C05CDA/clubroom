@@ -37,7 +37,7 @@ function softMap(smoke) {
   }
   return new T.CanvasTexture(canvas);
 }
-export function clubRig(scene, wash, colors, effects) {
+export function clubRig(scene, wash, colors, effects, forest = false) {
   const group = new T.Group();
   scene.add(group);
   group.visible = false;
@@ -65,7 +65,7 @@ export function clubRig(scene, wash, colors, effects) {
   );
   const floor = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const heads = [];
-  for (let row = 0; row < 5; row++)
+  for (let row = 0; row < (forest ? 1 : 5); row++)
     for (let k = -4; k <= 4; k += row ? 4 : 1) {
       const beam = new T.Mesh(
         shafts,

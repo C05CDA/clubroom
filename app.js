@@ -47,6 +47,68 @@ r = {
   ],
 };
 const clubs = {
+  glade: {
+    ...r,
+    name: "Afterglow",
+    forest: true,
+    w: 40,
+    d: 40,
+    low: 5,
+    high: 0,
+    rt: 0.42,
+    reflect: 0.12,
+    seats: [
+      ["Clearing", 0, 13],
+      ["Front row", 0, 6],
+      ["Forest bar", 8, 16],
+      ["Ember circle", -2, 27],
+      ["Pine trail", -13, 16],
+      ["Camp", 0, 35],
+    ],
+    trees: [
+      [-10, 7],
+      [10, 7],
+      [-10, 12],
+      [10, 11],
+      [-12, 19],
+      [11, 22],
+      [-10, 23],
+      [6, 24],
+      [-14, 25],
+      [15, 8],
+      [17, 21],
+      [-16, 11],
+      [4, 32],
+      [-3, 36],
+      [14, 35],
+      [-13, 36],
+      [-16, 31],
+      [17, 30],
+      [2, 38],
+      [-17, 19],
+      [-6, 21],
+    ],
+    walls: [],
+    furniture: [
+      [10.8, 15.2, 12.9, 19.1],
+      [-6, -4, 26, 28],
+      [-6.6, -3.4, 24.4, 24.9],
+      [-6.6, -3.4, 29.1, 29.6],
+      [-12.8, -9.2, 28, 31],
+      [-8.8, -5.2, 34, 37],
+      [8.2, 11.8, 32, 35],
+      [12.2, 15.8, 27, 30],
+      [-2.12, -1.88, 25.9, 26.1],
+      ...[-1, 1].flatMap((s) =>
+        [
+          [9 * s, 12],
+          [9 * s, 22],
+          [6 * s, 31],
+        ].map(([a, b]) => [a - 0.08, a + 0.08, b - 0.08, b + 0.08]),
+      ),
+    ],
+  },
+
   // Ground-floor adaptation of Ministry Venues' Box option 1, rotated so the DJ is north.
   arches: {
     ...r,
@@ -201,6 +263,8 @@ window.stageHeight = (a, b) =>
   Math.abs(a) < 4.84 ? clamp((5 - b) / 2, 0, 1) * 1.1 : 0;
 function blocked(a, b) {
   const u = Math.abs(a);
+  if (r.forest && r.trees.some(([tx, tz]) => Math.hypot(a - tx, b - tz) < 0.66))
+    return true;
   if (
     b < 0.68 ||
     (b >= 1.5 && b < 3.32 && u < 1.89) ||
@@ -224,6 +288,16 @@ function blocked(a, b) {
 }
 function area() {
   if (inBooth || z <= 3) return "DJ booth";
+  if (r.forest)
+    return x > 7 && z > 12 && z < 21
+      ? "Forest bar"
+      : Math.hypot(x + 5, z - 27) < 5
+        ? "Ember circle"
+        : z > 26
+          ? "Camp"
+          : Math.abs(x) > 9
+            ? "Pine trail"
+            : "Clearing";
   if (r.arches)
     return z < 21
       ? "The Box"
@@ -291,6 +365,14 @@ function drawMap() {
         ((d - c) * mapDepth()) / r.d,
       );
   }
+  if (r.forest) {
+    m.fillStyle = "#49a791";
+    for (const [a, b] of r.trees) {
+      m.beginPath();
+      m.arc(mapX(a), mapZ(b), 5, 0, 2 * Math.PI);
+      m.fill();
+    }
+  }
   m.fillStyle = "#7fffea";
   for (const a of [-3.35, 3.35])
     m.fillRect(
@@ -336,16 +418,18 @@ function choose(n, instant = false) {
   vx = vz = 0;
   const [, a, b] = r.seats[seat];
   destination = null;
-  if (instant || z < 5 || r.hall || reduceMotion.matches) {
+  if (instant || r.forest || z < 5 || r.hall || reduceMotion.matches) {
     x = a;
     z = b;
   } else destination = [a, b];
-  pitch = 0;
-  yaw = r.arches
-    ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
-    : r.hall && seat === 2
-      ? -Math.PI / 2
-      : 0;
+  pitch = r.forest && seat === 0 ? 0.12 : 0;
+  yaw = r.forest
+    ? [0, 0, Math.PI / 2, -Math.PI / 2, 0.84, 0][seat]
+    : r.arches
+      ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
+      : r.hall && seat === 2
+        ? -Math.PI / 2
+        : 0;
   update();
 }
 function select() {
@@ -382,7 +466,11 @@ function move(a, b, manual = true) {
   const dx = (a - x) / steps,
     dz = (b - z) / steps;
   for (let i = 0; i < steps; i++) {
-    const nx = clamp(x + dx, r.arches ? -35.5 : -8.28, r.arches ? 20.5 : 8.28),
+    const nx = clamp(
+        x + dx,
+        r.arches ? -35.5 : -r.w * 0.46,
+        r.arches ? 20.5 : r.w * 0.46,
+      ),
       nz = clamp(z + dz, 0.7, r.d * 0.98);
     if (!blocked(nx, z)) x = nx;
     if (!blocked(x, nz)) z = nz;
@@ -417,7 +505,7 @@ for (const el of [$("map"), $("view")]) {
         destination[0] = clamp(destination[0], -r.w * 0.46, r.w * 0.46);
 
       $("seat").value = -1;
-      if (r.hall || z < 5 || destination[1] < 5) {
+      if (r.forest || r.hall || z < 5 || destination[1] < 5) {
         if (!blocked(...destination)) {
           [x, z] = destination;
           update();

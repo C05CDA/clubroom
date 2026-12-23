@@ -1,3 +1,4 @@
+import { forest } from "./forest.js";
 import { hardware } from "./hardware.js";
 let animateHardware;
 import { clubRig } from "./lighting.js";
@@ -561,6 +562,48 @@ function arches(r, count) {
       500 + i,
     );
 }
+function bloom() {
+  // Three layers of open, pointed petals around the stage.
+  for (let layer = 0; layer < 3; layer++) {
+    const n = layer === 0 ? 18 : 12;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + layer * 0.5) * Math.PI * 2) / n;
+      const vertices = [];
+      for (let j = 0; j <= 16; j++) {
+        const t = (j * Math.PI * 2) / 16;
+        const radius =
+          0.82 + (0.5 - 0.5 * Math.cos(t)) * [4.45, 3.02, 1.66][layer];
+        const angle = a + 0.146 * Math.sin(t);
+        vertices.push(
+          new T.Vector3(
+            radius * Math.sin(angle) * (layer === 0 ? 1.52 : 1.15),
+            4.13 + radius * Math.cos(angle) * 0.82,
+            layer * 0.22 - 0.5 + 0.13 * Math.cos(t),
+          ),
+        );
+      }
+      const curve = new T.CatmullRomCurve3(vertices.slice(0, -1), true);
+      add(
+        new T.TubeGeometry(curve, 24, 0.054, 4, true),
+        0,
+        0,
+        0,
+        [0x21ffcc, 0xff558c, 0xffcb61][layer],
+        1,
+      );
+    }
+  }
+  for (const radius of [0.52, 0.75])
+    add(new T.TorusGeometry(radius, 0.07, 5, 32), 0, 4.14, 0.28, 0xffde82, 1);
+  for (const side of sides) {
+    box(7 * side, 3, 3, 0.24, 6.12, 0.24, black);
+    for (let j = 0; j < 7; j++) {
+      const x = side * (8 + j * 0.66),
+        h = 2.2 + Math.sin(j * 0.52) * 2.1;
+      box(x, h / 2, 2, 0.14, h, 0.14, j % 2 ? pink : cyan, 1);
+    }
+  }
+}
 function venue(r, count) {
   const { w, d, h, span, sy, sz, id } = r;
   const seated = !!r.rise,
@@ -580,7 +623,26 @@ function venue(r, count) {
   }
   animateHardware = hardware(scene);
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
-  if (!r.hall)
+  if (r.forest) {
+    bloom();
+    const groups = [
+      [9.6, 13],
+      [9.2, 18.3],
+      [10, 17.8],
+      [-7.4, 26.2],
+      [-7.7, 27.1],
+      [5, 26],
+      [4.4, 27],
+      [-9, 31.8],
+      [8, 29.9],
+      [-8.9, 32.8],
+    ];
+    groups
+      .slice(0, Math.round(groups.length * count))
+      .forEach(([x, z], i) =>
+        person(x, 1.58 + random(i + 3) * 0.2, z, 0, 700 + i),
+      );
+  } else if (!r.hall)
     for (let j = -13; j <= 13; j++) {
       let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
       box(
@@ -611,7 +673,7 @@ function venue(r, count) {
         steel,
       );
     array(s * span, sy, sz, scale, large ? 7 : 5);
-    for (let i = 0; i < 9 && !outside; i++) {
+    for (let i = 0; i < 9 && !outside && !r.forest; i++) {
       const z = sz + (i * d) / 9;
       box(s * (w / 2 - 0.24), h / 2, z, 0.49, h, 0.5, steel);
       box(s * (w / 2 - 0.53), h * 0.41, z, 0.08, h * 0.64, 0.22, theme[1], 1);
@@ -619,9 +681,9 @@ function venue(r, count) {
         box(s * w * 0.385, h / 2, z, 0.5, h, 0.5);
     }
   }
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (r.forest ? 1 : 6); i++) {
     let z = sz + (i * d) / 6;
-    box(0, h * 0.86, z, outside ? 40 : w, 0.46, 0.39);
+    box(0, h * 0.86, z, r.forest ? 14 : w, 0.46, 0.39);
     for (let k = -4; k <= 4; k++) {
       let x = k * span * 0.23,
         c = k % 2 ? theme[1] : theme[2];
@@ -649,7 +711,7 @@ function venue(r, count) {
       }
     }
   }
-  for (let i = 0; i < count * (outside ? 860 : 320); i++) {
+  for (let i = 0; i < count * (r.forest ? 150 : 320); i++) {
     const x = (random(i + 47) - 0.5) * w * 0.92,
       z = sz + 1.6 + random(i * 37) * (d - sz - 2);
     if (z < 5.7 && Math.abs(Math.abs(x) - 3.35) < 1.32) continue;
@@ -722,25 +784,31 @@ window.build = (r, mode, count) => {
     });
   scene = new T.Scene();
   wash.w = 0;
-  rig = r.id === "club" ? clubRig(scene, wash, gels, effects) : null;
+  rig = r.id === "club" ? clubRig(scene, wash, gels, effects, r.forest) : null;
   pieces = [];
   beams = [];
-  theme = themes[r.id];
+  theme = r.forest ? [0x392952, 0x24ffcf, 0xff448e] : themes[r.id];
   scene.background = new T.Color(theme[0]);
   const { w, d, h, id } = r;
-  box(0, -0.085, d / 2, w, 0.16, d, 0x34304a, 2);
-  {
-    box(0, h + 0.1, d / 2, w, 0.19, d, 0x221b36);
-    if (!r.auto) {
-      if (!r.arches)
-        for (let s of sides)
-          box(s * (w / 2 + 0.1), h / 2, d / 2, 0.18, h, d, 0x382947);
-      for (let z of [-0.1, d + 0.1]) box(0, h / 2, z, w, h, 0.18, 0x291e3c);
+  if (r.forest) forest(scene, r, rhythm, wash, gels);
+  else {
+    box(0, -0.085, d / 2, w, 0.16, d, 0x34304a, 2);
+    {
+      box(0, h + 0.1, d / 2, w, 0.19, d, 0x221b36);
+      if (!r.auto) {
+        if (!r.arches)
+          for (let s of sides)
+            box(s * (w / 2 + 0.1), h / 2, d / 2, 0.18, h, d, 0x382947);
+        for (let z of [-0.1, d + 0.1]) box(0, h / 2, z, w, h, 0.18, 0x291e3c);
+      }
     }
   }
   if (r.arches) arches(r, count);
   else if (r.hall) relay(r);
-  venue(r.hall ? { ...r, d: r.hall } : r, count);
+  venue(
+    r.forest ? { ...r, w: 16, d: 21 } : r.hall ? { ...r, d: r.hall } : r,
+    count,
+  );
   // Cull distant sections of the audience outside the camera frustum.
   const chunks = new Map();
   for (const g of pieces) {

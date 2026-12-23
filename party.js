@@ -90,7 +90,9 @@
         ? (v.x < 0 ? -1 : 1) * clamp(Math.abs(v.x), 0.85, 3.8)
         : window.venueKey === "arches"
           ? clamp(v.x, -35.5, 20.5)
-          : clamp(v.x, -8.28, 8.28),
+          : window.venueKey === "glade"
+            ? clamp(v.x, -18.4, 18.4)
+            : clamp(v.x, -8.28, 8.28),
       z: watching
         ? 1.12
         : id === hostId && v.booth
@@ -100,7 +102,7 @@
               0.7,
               window.venueKey === "arches"
                 ? 52.92
-                : window.venueKey === "relay"
+                : ["relay", "glade"].includes(window.venueKey)
                   ? 39.2
                   : 26.46,
             ),

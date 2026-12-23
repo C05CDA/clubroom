@@ -154,7 +154,8 @@ function calculate(state, hrir, fills = false) {
         ? Math.min(1.7, (4.32 / (dist + extra + 0.32)) ** 0.81)
         : Math.min(
             1.48,
-            ((ref + 0.32) / (dist + 0.32)) ** (r.h > 4 ? 0.67 : 0.91),
+            ((ref + 0.32) / (dist + (r.forest ? extra : 0) + 0.32)) **
+              (r.forest ? 1 : r.h > 4 ? 0.67 : 0.91),
           );
       const gain =
         (1 - blend) * falloff * level * (profile === "D2" ? 1.1 : 1) * 0.95;
@@ -238,6 +239,26 @@ function calculate(state, hrir, fills = false) {
       if (bar === 1) continue;
     }
     path(sx, sy, sz, 1 - bar, 1, 0);
+    if (r.forest) {
+      // Soft ground reflection plus weak scattered returns from the nearest
+      // tree line. Each path includes travel from the PA to the trunk.
+      path(
+        sx,
+        -sy,
+        sz,
+        0.34 * (1 - 0.42 * people),
+        0.34,
+        1,
+        0,
+        undefined,
+        5100,
+      );
+      for (const [tx, tz] of r.trees) {
+        const leg = Math.hypot(sx - tx, sy - 2.6, sz - tz);
+        path(tx, 2.6, tz, 0.047 / (1 + leg * 0.055), 0.48, 1, leg, null, 6100);
+      }
+      continue;
+    }
     const mirrors = [
       [-r.w - sx, sy, sz, 0],
       [r.w - sx, sy, sz, 0],

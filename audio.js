@@ -220,7 +220,7 @@ function spatialize(span, sy, sz, y, distance) {
     const pressure =
       Math.cos((Math.PI * order * receiver) / size) *
       Math.cos((Math.PI * order * driver) / size);
-    const weight = freq < 21 || freq > 245 ? 0 : 2.1;
+    const weight = r.forest || freq < 21 || freq > 245 ? 0 : 2.1;
     target(f.frequency, freq);
     target(f.Q, clamp((freq * r.rt) / 2.2, 3, 14));
     target(f.gain, pressure * weight * (1 - blend));
@@ -236,7 +236,11 @@ function spatialize(span, sy, sz, y, distance) {
     subLevel.gain,
     hasSub && mix.screen
       ? -($("sub").value / 100) *
-          clamp((r.seats[0][2] - sz) / subDistance, 0.35, 1.34)
+          clamp(
+            (r.seats[0][2] - sz) / subDistance,
+            r.forest ? 0.15 : 0.35,
+            1.34,
+          )
       : 0,
   );
   subDelay.delayTime.setValueAtTime(
@@ -270,6 +274,7 @@ function spatialize(span, sy, sz, y, distance) {
     +mix.screen *
       ambience *
       (1 - blend) *
+      (r.forest ? Math.min(1, 10 / distance) : 1) *
       (1 - 0.93 * yard) *
       r.reflect *
       (1 - 0.45 * people) *

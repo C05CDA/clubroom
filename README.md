@@ -12,9 +12,15 @@
 
 ## Explore
 
-Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay and Arches without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
+Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay, Arches and Afterglow without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
 
 Relay is an original simulation. Its directional sound follows the openings between rooms, with frequency-dependent attenuation and a longer local decay in the tiled washroom. These parameters are estimates. Every listener renders their own position from the same stereo mix.
+
+### Afterglow
+
+A small outdoor trance party in a pine clearing. Follow the lanterns from the stage to the forest bar, fire circle and campsite. The woodland and ridges extend beyond the walkable festival grounds. The host can select **04 / Afterglow** in the game menu. Use the same lighting controls and DJ booth as in the other venues.
+
+The simulated outdoor PA uses distance-dependent spreading, directional high-frequency loss, a soft-ground reflection and faint delayed returns from the mapped tree trunks. The renderer disables indoor room modes, ceiling and wall reflections. These settings are estimates for an original venue.
 
 ### Arches
 
