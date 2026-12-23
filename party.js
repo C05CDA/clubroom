@@ -26,12 +26,14 @@
   const retry = () => location.reload();
   const status = (s) => ($("network").textContent = s);
   const lights = () => ({
+    desk: window.deskState?.(),
     lighting: $("lighting").value,
     style: $("operator").value,
   });
   function applyLights(data) {
     if (!data) return;
     const { lighting, style } = data;
+    window.receiveDesk?.(data.desk);
     if (
       !["classic", "fog", "show"].includes(lighting) ||
       !["festival", "cinematic", "disco", "auto", "underground"].includes(style)
@@ -50,6 +52,7 @@
   function permissions() {
     const allowed = operator === me;
     $("operator").disabled = !allowed;
+    $("lightDesk").disabled = !allowed;
     $("lighting").disabled = !allowed || reduceMotion.matches;
     $("showOptions").textContent = allowed
       ? $("operator").selectedOptions[0].text + " • Settings"
@@ -62,13 +65,14 @@
       id,
       name: validName(v.name) || "Guest",
       x: clamp(v.x, -8.28, 8.28),
-      z: clamp(v.z, 3.6, 26.46),
+      z: id === hostId && v.booth ? 1.04 : clamp(v.z, 3.6, 26.46),
+      booth: id === hostId && !!v.booth,
       yaw: clamp(v.yaw, -Math.PI, Math.PI),
       dance: !!v.dance,
     };
   }
   function self() {
-    return { id: me, x, z, yaw, dance: dancing, name };
+    return { id: me, x, z, yaw, dance: dancing, booth: !!window.atDecks, name };
   }
   function renderRoster() {
     $("list").replaceChildren();
@@ -150,15 +154,16 @@
       return;
     }
     showPlayers([self(), ...Array.from(links.values(), (v) => v.player)]);
-    const cue = source ? showState() : {};
+    const onAir = !!source && (window.audibleMix?.() ?? true);
+    const cue = onAir ? showState() : {};
     delete cue.flash;
     const packet = {
       players,
       operator,
       lights: lights(),
       cue,
-      playing: !!source,
-      title: $("name").textContent.slice(0, 72),
+      playing: onAir,
+      title: onAir ? $("name").textContent.slice(0, 72) : "DJ stream",
       crowd: people,
     };
     for (const { link } of links.values()) send(link, packet);
@@ -318,7 +323,7 @@
       await ready();
       if (!joining) {
         window.broadcast = ctx.createMediaStreamDestination();
-        source?.connect(window.broadcast);
+        (window.clubMixer || source)?.connect(window.broadcast);
       }
       timeout = setTimeout(
         () => fail("No direct connection • try another network"),
@@ -375,7 +380,10 @@
       $(id).hidden = true;
     $("crowd").disabled = true;
     $("leave").textContent = "Leave party";
-    $("lighting").disabled = $("operator").disabled = true;
+    $("lightDesk").disabled =
+      $("lighting").disabled =
+      $("operator").disabled =
+        true;
     move(Math.random() * 4 - 2, 9 + Math.random() * 5);
     $("party").showModal();
   } else {

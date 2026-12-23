@@ -4,11 +4,27 @@
 
 ## Throw a party
 
-1. Play the demo or load a local track for a solo sound check. The DJ deck loops the track. Only share music you have permission to stream.
+1. Play the demo or load a local track for a solo sound check. Each deck loops its track. Only share music you have permission to stream.
 2. Select **Host party**, enter your display name and start hosting. Copy the invitation and share privately. Everyone with the link can join while the DJ stays connected. Keep the DJ tab in the foreground.
 3. Guests open the invite, choose a name and select **Join & listen**. Drag to turn, use WASD or the touch pad to walk, hold Shift to sprint or tap the map. Toggle Dance to raise your arms and move to the music on other people's screens. The floor count excludes NPCs.
 4. Open **Floor** as DJ and select **Give lights** beside a guest. Reclaim control with **Take lights**. Control returns automatically if they disconnect. Lighting style and fog mode are shared. Strobe consent and reduced motion are local. Flashing lights may trigger seizures.
 5. The DJ controls the NPC slider. Your volume, head profile, EQ and listening position affect only your own mix. Leave from Floor to reset the session. Leaving as DJ ends it for everyone.
+
+## Mix from the booth
+
+Open **DJ booth** to face the crowd. Guests see your avatar behind the decks. You can practice solo before hosting. Returning to the floor keeps both decks running, switches your headphones back to the room, and shows the louder channel in the player. The floor play button pauses or resumes the mix.
+
+- Load tracks on A and B. The crossfader starts on A. Press Play on B while faded fully to A, then **Phones** on B for a private pre-fader preview. Phones switches local monitoring only. A deck with an open fader is still audible to guests.
+- **Set** stores the current cue point. **Cue** pauses and returns to it. Click a waveform to seek. **Match** matches the other deck's estimated tempo within ±20%. It changes pitch and does not phase-lock the beats. Nudge by 25 ms using the minus and plus buttons. Check alignment by ear.
+- Use channel EQ and level, then move the equal-power crossfader to bring the track in. Double-click a channel slider to reset it. Output controls your local volume. Guest volume, headphone correction and spatial processing stay local.
+
+### MIDI Learn
+
+In a desktop Web MIDI browser (Chrome or Edge), connect a controller and open MIDI Learn. Choose a target, press Learn, grant permission and move one hardware control. Repeat for each target. Absolute CC and 14-bit pitch bend map to faders and knobs. Note-on messages map to buttons. Mappings last until reload. No SysEx, proprietary HID, scratch wheels, LED feedback or model-specific profiles are provided. A controller needs to expose compatible MIDI messages to the browser. Physical hardware compatibility has not been verified.
+
+### Lighting desk
+
+The DJ or assigned light jockey can override movement, palette, speed, brightness and laser mode, fade the rig to black or trigger fog. Use Live show or Live show + fog, then open Settings in the lighting panel. Fog burst also selects fog mode. Reset overrides resumes automatic choreography. Each listener keeps control of flash consent and reduced motion.
 
 ## How it works
 

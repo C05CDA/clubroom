@@ -1125,3 +1125,262 @@ dialog label {
     white-space: normal;
   }
 }
+
+#console {
+  padding: 10px 3vw 15px;
+  background: #17172c;
+  border-top: 2px solid #5b5577;
+  font: 12px monospace;
+  color: #e5e3fc;
+}
+.deskHead,
+.deckHead,
+.spread,
+.deckKeys,
+.rate label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deskHead {
+  margin-bottom: 8px;
+}
+#mixNote {
+  flex: 1;
+  color: #bbb6d4;
+}
+.decks {
+  display: grid;
+  grid-template-columns: 1fr minmax(160px, 17%) 1fr;
+  gap: 12px;
+}
+.deck,
+.centerStrip {
+  min-width: 0;
+  background: #21213a;
+  padding: 12px;
+  box-shadow:
+    inset 1px 1px #605879,
+    3px 4px #0e0e1e;
+}
+.deck {
+  --tint: #73ffee;
+  border-top: 2px solid var(--tint);
+}
+#deckB {
+  --tint: #ff88bc;
+}
+.deckHead b {
+  font:
+    24px display,
+    monospace;
+  color: var(--tint);
+}
+.deckHead strong {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#console button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+#console .lit {
+  background: var(--tint);
+  color: #161628;
+}
+.scopeLine {
+  position: relative;
+  margin: 7px 0;
+  background: #101022;
+}
+.scopeLine canvas {
+  width: 100%;
+  height: 34px;
+  display: block;
+}
+#console .scopeLine input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: crosshair;
+  margin: 0;
+}
+#console input,
+#console meter {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--tint, #77f5ed);
+}
+.spread {
+  justify-content: space-between;
+  color: var(--tint, #dbd7ff);
+}
+.deckKeys {
+  margin: 8px 0;
+  gap: 4px;
+}
+.deckKeys button {
+  flex: 1;
+}
+.channel {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.channel label,
+.centerStrip label {
+  display: grid;
+  gap: 5px;
+  text-transform: uppercase;
+  min-width: 0;
+}
+.channel output,
+.rate output {
+  color: var(--tint);
+  font-size: 11px;
+}
+.rate {
+  margin-top: 8px;
+}
+.rate output {
+  min-width: 50px;
+  text-align: right;
+}
+.centerStrip {
+  display: grid;
+  gap: 7px;
+  align-content: space-between;
+}
+#monitorText {
+  color: #ffb87c;
+  text-align: center;
+}
+#mapping select {
+  margin: 8px;
+}
+#mapping p {
+  line-height: 1.55;
+}
+@media (max-width: 850px) {
+  .decks {
+    grid-template-columns: 1fr;
+  }
+  .centerStrip {
+    grid-row: 2;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .centerStrip small,
+  .centerStrip meter {
+    display: none;
+  }
+  .deskHead {
+    flex-wrap: wrap;
+  }
+  #mixNote {
+    order: 5;
+    flex-basis: 100%;
+  }
+  #console .deckKeys button {
+    padding: 7px 3px;
+  }
+  #console {
+    padding: 9px;
+  }
+}
+#lightDesk {
+  border: 1px solid #494666;
+  margin: 14px 0;
+  padding: 12px;
+}
+#lightDesk label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 5px 0;
+}
+#lightDesk select,
+#lightDesk input[type="range"] {
+  width: 54%;
+}
+#lightDesk input[type="checkbox"] {
+  width: auto;
+  margin-right: 8px;
+}
+#lightDesk label:last-of-type {
+  justify-content: flex-start;
+}
+#lightDesk:disabled {
+  opacity: 0.55;
+}
+#showDialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+
+.rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rate label {
+  flex: 1;
+  min-width: 0;
+}
+#console .rate button {
+  padding: 4px 6px;
+  font-size: 10px;
+}
+#console .rate input {
+  width: 0;
+  flex: 1;
+}
+#console .deckHead strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+#console .deskHead button {
+  flex-shrink: 0;
+}
+#showDialog {
+  margin: auto 3vw auto auto;
+  width: min(385px, 94vw);
+  padding: 19px;
+}
+#showDialog::backdrop {
+  background: #05041c25;
+  backdrop-filter: none;
+}
+#showDialog label {
+  font-size: 12px;
+}
+#showDialog p {
+  font-size: 12px;
+}
+#showTitle {
+  margin: 8px 0 16px;
+}
+#console input[type="range"]:not([id$="Seek"]) {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, #14142b 5px 7px),
+    linear-gradient(
+      90deg,
+      var(--tint, #77f5ed) var(--fill),
+      #444260 var(--fill)
+    );
+}
+#console .channel label {
+  font-size: 11px;
+}
+#console .channel input {
+  margin: 6px 0;
+}
+#console .centerStrip meter {
+  height: 20px;
+}

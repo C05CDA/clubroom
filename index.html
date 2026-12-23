@@ -40,7 +40,7 @@
     <nav id="session">
       <button id="connect">Host party</button
       ><button id="invite" hidden>Copy invite</button
-      ><button id="roster">Floor · 1</button
+      ><button id="booth">DJ booth</button><button id="roster">Floor · 1</button
       ><button id="dance" aria-pressed="false">Dance ♫</button
       ><span id="network" role="status">Solo</span>
     </nav>
@@ -72,6 +72,42 @@
         <div><span id="dist"></span><span id="deg"></span></div>
       </aside>
     </main>
+    <div id="console" hidden>
+      <div class="deskHead">
+        <strong>DJ MIXER</strong
+        ><span id="mixNote" role="status"
+          >Load B to blend • headphones recommended</span
+        ><button id="midi">MIDI Learn</button
+        ><button id="floor">Return to floor</button>
+      </div>
+      <div class="decks">
+        <div class="deck" id="deckA"></div>
+        <div class="centerStrip">
+          <small>Master</small><meter id="masterMeter" max="1"></meter>
+          <label
+            >Output
+            <input
+              type="range"
+              id="boothVol"
+              value="65"
+              aria-label="DJ headphone volume"
+          /></label>
+          <label
+            >Crossfader<input
+              type="range"
+              id="cross"
+              value="0"
+              aria-label="Crossfader"
+              data-midi="Crossfader"
+          /></label>
+          <div class="spread">
+            <b>A</b><button id="middle">Center</button><b>B</b>
+          </div>
+          <span id="monitorText">Room • live</span>
+        </div>
+        <div class="deck" id="deckB"></div>
+      </div>
+    </div>
     <article>
       <div>
         <small>Listening position</small>
@@ -138,6 +174,13 @@
       <form method="dialog"><button style="float: right">Close ×</button></form>
       <h2>Clubroom</h2>
       <p>
+        Open DJ booth to face the crowd. Load tracks A and B. Use Phones for a
+        private pre-fader listen, Set to save a cue and Cue to return. Match
+        adjusts tempo and pitch to the other deck. Use −25 / +25 to nudge the
+        track by milliseconds and align beats. Phones replaces your local room
+        sound only. Return to floor keeps the mix live.
+      </p>
+      <p>
         Use headphones. Drag to turn, WASD or arrows to walk and Shift to
         sprint. Tap the map to move. Dance shows your moves to other players.
       </p>
@@ -160,12 +203,49 @@
           <option value="cinematic">Cinematic</option>
         </select></label
       >
-      <p>
-        Auto follows the track. Try Underground for deep reds, Festival for
-        laser fans, Disco for mirror-ball reflections or Cinematic for slow
-        golden sweeps.
-      </p>
-      <p>Choose Live show + fog to include CO₂ jets on drops.</p>
+      <fieldset id="lightDesk">
+        <label
+          >Movement<select id="pattern">
+            <option value="auto">Auto</option>
+            <option>fan</option>
+            <option>cross</option>
+            <option>sweep</option>
+            <option>canopy</option>
+            <option>chase</option>
+          </select></label
+        >
+        <label
+          >Palette<select id="gels">
+            <option value="auto">Auto</option>
+            <option value="ice">Ice blue</option>
+            <option value="cherry">Crimson</option>
+            <option value="sun">Amber</option>
+            <option value="lime">Acid green</option>
+            <option value="violet">Ultraviolet</option>
+          </select></label
+        >
+        <label
+          >Lasers<select id="lasers">
+            <option value="auto">Auto</option>
+            <option>on</option>
+            <option>off</option>
+          </select></label
+        >
+        <label
+          >Speed<input type="range" min="25" max="200" value="100" id="speed"
+        /></label>
+        <label
+          >Brightness<input
+            type="range"
+            min="0"
+            max="100"
+            value="100"
+            id="brightness"
+        /></label>
+        <label><input type="checkbox" id="blackout" /> Fade to black</label>
+        <button id="puff">Fog burst</button>
+        <button id="automatic">Reset overrides</button>
+      </fieldset>
       <label
         ><input id="flashes" type="checkbox" autocomplete="off" /> Enable
         full-rig strobe and blinders</label
@@ -242,6 +322,20 @@
     </dialog>
     <audio id="stream" muted hidden></audio>
     <script src="peerjs.min.js"></script>
+    <dialog id="mapping">
+      <form method="dialog"><button style="float: right">Done ×</button></form>
+      <h2>MIDI Learn</h2>
+      <p>
+        Connect a USB MIDI controller in a Web MIDI browser. Select a control,
+        press Learn, then move a knob or press a pad. Use absolute CC controls,
+        pitch bend or note buttons.
+      </p>
+      <select id="targetControl" aria-label="Mixer control"></select
+      ><button id="learn">Learn</button><button id="unmap">Unmap</button>
+      <p id="midiStatus" role="status"></p>
+    </dialog>
+    <script src="desk.js"></script>
+    <script src="mixer.js"></script>
     <script src="party.js"></script>
   </body>
 </html>

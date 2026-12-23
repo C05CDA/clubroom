@@ -1,0 +1,456 @@
+// The crossfader feeds both the network and the spatial renderer. The headphone
+// bus is local, so a private preview never reaches the audience.
+const decks = [];
+let mixBus,
+  phones,
+  monitorDeck = null,
+  demoBuffer;
+const DJ = !/^#club-[a-f0-9]{32}$/.test(location.hash);
+function range(id, label, min, max, value, step = 1) {
+  return `<label>${label}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}" data-midi="${id[0]} · ${label}"><output id="${id}Val"></output></label>`;
+}
+function makeDeck(id) {
+  const box = $("deck" + id);
+  const d = {
+    id,
+    clip: null,
+    node: null,
+    offset: 0,
+    rate: 1,
+    cue: 0,
+    started: 0,
+    name: "Empty",
+    peaks: [],
+  };
+  box.innerHTML = `<div class="deckHead"><b>${id}</b><strong id="${id}Name">Empty deck</strong><button id="${id}Load">+ Load</button><input id="${id}File" type="file" accept="audio/*" hidden></div>
+ <div class="scopeLine"><canvas width="640" height="62" id="${id}Wave"></canvas><input id="${id}Seek" aria-label="Seek deck ${id}" type="range" max="1000" value="0"></div>
+ <div class="spread"><output id="${id}Time"></output><output id="${id}Bpm"></output></div>
+ <div class="deckKeys">${["Play", "Cue", "Set", "Phones", "Match"].map((k) => `<button id="${id + k}" data-midi="${id} · ${k}">${k}</button>`).join("")}</div>
+ <div class="channel">${range(id + "Low", "Low", -24, 9, 0)}${range(id + "Mid", "Mid", -24, 9, 0)}${range(id + "High", "High", -24, 9, 0)}${range(id + "Level", "Level", 0, 100, 100)}</div>
+ <div class="rate"><button id="${id}Back" data-midi="${id} · Nudge back" title="Back 25 ms">−25</button>${range(id + "Tempo", "Tempo", -20, 20, 0, 0.1)}<button id="${id}Ahead" data-midi="${id} · Nudge forward" title="Forward 25 ms">+25</button></div>`;
+  $(id + "Load").onclick = () => $(id + "File").click();
+  $(id + "File").onchange = (e) => loadDeck(d, e.target);
+  $(id + "Play").onclick = () => toggle(d);
+  $(id + "Cue").onclick = () => {
+    pauseDeck(d);
+    d.offset = d.cue;
+  };
+  $(id + "Set").onclick = () => {
+    d.cue = position(d);
+    note(id + " • Cue saved at " + time(d.cue));
+  };
+  $(id + "Phones").onclick = async () => {
+    if (!d.clip) return;
+    await ensureMixer();
+    monitor(monitorDeck === d ? null : d);
+  };
+  $(id + "Seek").oninput = (e) => seekDeck(d, e.target.value / 1000);
+  for (const [suffix, delta] of [
+    ["Back", -0.025],
+    ["Ahead", 0.025],
+  ])
+    $(id + suffix).onclick = () => {
+      if (!d.clip) return;
+      const length = d.clip.duration;
+      seekDeck(d, ((position(d) + delta + length) % length) / length);
+    };
+  $(id + "Match").onclick = () => {
+    const other = decks.find((v) => v !== d);
+    if (!d.score || !other.score)
+      return note("Load both tracks and wait for BPM analysis");
+    const percent =
+      100 * ((d.score.period * other.rate) / other.score.period - 1);
+    $(id + "Tempo").value = percent;
+    channel(d);
+    note(
+      Math.abs(percent) > 20
+        ? "Outside ±20% tempo range"
+        : "Tempo matched • align the beats by ear",
+    );
+  };
+  box.querySelectorAll("input[data-midi]").forEach((input) => {
+    input.oninput = () => channel(d);
+    input.ondblclick = () => {
+      input.value = input.defaultValue;
+      channel(d);
+    };
+  });
+  channel(d);
+  return d;
+}
+function note(msg) {
+  $("mixNote").textContent = msg;
+}
+function fill(input) {
+  input.style.setProperty(
+    "--fill",
+    (100 * (+input.value - Number(input.min || 0))) /
+      (Number(input.max || 100) - Number(input.min || 0)) +
+      "%",
+  );
+}
+function channel(d) {
+  for (const k of ["Low", "Mid", "High", "Level", "Tempo"]) {
+    fill($(d.id + k));
+    const v = +$(d.id + k).value;
+    $(d.id + k + "Val").textContent =
+      v + (k === "Level" || k === "Tempo" ? "%" : " dB");
+    if (k === "Tempo") {
+      if (d.node) {
+        d.offset = position(d, false);
+        d.started = ctx.currentTime;
+      }
+      d.rate = 1 + v / 100;
+      if (d.node) d.node.playbackRate.value = d.rate;
+    } else if (d[k]) target(d[k].gain, k === "Level" ? v / 100 : v);
+  }
+}
+function weight(d) {
+  const t = +$("cross").value / 100;
+  return d === decks[0]
+    ? Math.cos((t * Math.PI) / 2)
+    : Math.sin((t * Math.PI) / 2);
+}
+window.audibleMix = () =>
+  decks.some(
+    (d) => d.node && weight(d) > 0.0001 && +$(d.id + "Level").value > 0,
+  );
+function leadDeck() {
+  const strength = (d) => (d.node ? weight(d) * +$(d.id + "Level").value : -1);
+  if (!source && decks[1].clip && +$("cross").value > 50) return decks[1];
+  return strength(decks[1]) > strength(decks[0]) ? decks[1] : decks[0];
+}
+function crossfade() {
+  fill($("cross"));
+  for (const d of decks)
+    if (d.fader) target(d.fader.gain, weight(d) < 1e-6 ? 0 : weight(d));
+}
+async function ensureMixer() {
+  await ready();
+  if (mixBus) return;
+  mixBus = new DynamicsCompressorNode(ctx, {
+    threshold: -3,
+    knee: 2,
+    ratio: 16,
+    attack: 0.002,
+    release: 0.12,
+  });
+  analyser = new AnalyserNode(ctx, {
+    fftSize: 1024,
+    smoothingTimeConstant: 0.26,
+    maxDecibels: -6,
+  });
+  mixBus.connect(analyser);
+  mixBus.connect(bass);
+  phones = level(0);
+  phones.connect(master);
+  window.clubMixer = mixBus;
+  if (window.broadcast) mixBus.connect(window.broadcast);
+  for (const d of decks) {
+    d.Low = biquad("lowshelf", 220);
+    d.Mid = biquad("peaking", 1200, 0.75);
+    d.High = biquad("highshelf", 5200);
+    d.Level = level(1);
+    d.fader = level(weight(d));
+    d.cueTap = level(0);
+    d.Low.connect(d.Mid)
+      .connect(d.High)
+      .connect(d.Level)
+      .connect(d.fader)
+      .connect(mixBus);
+    d.High.connect(d.cueTap).connect(phones);
+    channel(d);
+  }
+}
+function monitor(d) {
+  monitorDeck = d;
+  for (const item of decks) {
+    target(item.cueTap.gain, +(item === d));
+    $(item.id + "Phones").classList.toggle("lit", item === d);
+  }
+  target(phones.gain, d ? 0.65 : 0);
+  target(window.roomMonitor.gain, d ? 0 : 1);
+  note(
+    d
+      ? "Phones changes your output only. Close the channel or fade away for private cueing."
+      : "Listening to the room mix",
+  );
+  $("monitorText").textContent = d ? "Phones • " + d.id : "Room • live";
+}
+function position(d, wrap = true) {
+  if (!d.clip) return 0;
+  const t = d.offset + (d.node ? (ctx.currentTime - d.started) * d.rate : 0);
+  return wrap ? t % d.clip.duration : t;
+}
+function syncTransport() {
+  source = decks.some((d) => d.node) ? mixBus : null;
+  if (!source) resetLights();
+  for (const d of decks) {
+    $(d.id + "Play").textContent = d.node ? "Pause" : "Play";
+    $(d.id + "Play").classList.toggle("lit", !!d.node);
+  }
+  $("play").textContent = source ? "Ⅱ" : "▶︎";
+  $("play").ariaLabel = source ? "Pause" : "Play";
+}
+function pauseDeck(d) {
+  if (!d.node) return;
+  d.offset = position(d);
+  d.node.stop();
+  d.node.disconnect();
+  d.node = null;
+  syncTransport();
+}
+function startDeck(d) {
+  if (!d.clip || d.node) return;
+  d.node = ctx.createBufferSource();
+  d.node.buffer = d.clip;
+  d.node.loop = true;
+  d.node.playbackRate.value = d.rate;
+  d.node.connect(d.Low);
+  d.started = ctx.currentTime;
+  d.node.start(0, d.offset % d.clip.duration);
+  syncTransport();
+}
+async function toggle(d) {
+  if (!d.clip) return $(d.id + "File").click();
+  for (const item of decks) item.resume = false;
+  await ensureMixer();
+  d.node ? pauseDeck(d) : startDeck(d);
+}
+function seekDeck(d, fraction) {
+  if (!d.clip) return;
+  const resume = !!d.node;
+  pauseDeck(d);
+  d.offset = fraction * d.clip.duration;
+  if (resume) startDeck(d);
+}
+function assign(d, clip, name) {
+  pauseDeck(d);
+  d.clip = clip;
+  d.resume = false;
+  d.cue = d.offset = 0;
+  d.name = name;
+  $(d.id + "Name").textContent = name;
+  $(d.id + "Tempo").value = 0;
+  channel(d);
+  const samples = clip.getChannelData(0);
+  d.peaks = Array.from({ length: 320 }, (_, i) => {
+    const from = Math.floor((i * samples.length) / 320),
+      to = Math.floor(((i + 1) * samples.length) / 320);
+    let peak = 0;
+    for (let j = from; j < to; j += Math.max(1, Math.floor((to - from) / 120)))
+      peak = Math.max(peak, Math.abs(samples[j]));
+    return Math.sqrt(peak);
+  });
+  prepareShow(d);
+}
+async function loadDeck(d, input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = "";
+  d.loading = file;
+  try {
+    note("Decoding " + d.id + "…");
+    await ensureMixer();
+    const clip = await ctx.decodeAudioData(await file.arrayBuffer());
+    if (d.loading !== file) return;
+    if (clip.numberOfChannels > 2) throw Error();
+    assign(d, clip, file.name);
+    note("Deck " + d.id + " ready • double-click sliders to reset");
+  } catch {
+    note("Unsupported audio • choose mono or stereo");
+    if (!inBooth) alert("Could not decode track");
+  }
+}
+function scope(canvas, d, fraction) {
+  const g = canvas.getContext("2d"),
+    w = canvas.width,
+    h = canvas.height;
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 320; i++) {
+    const bar = 2 + Math.min(1, d.peaks[i] || 0) * (h - 3);
+    g.fillStyle =
+      i / 320 < fraction ? (d.id === "A" ? "#77f5ed" : "#ff88bc") : "#6e698d";
+    g.fillRect((i * w) / 320, (h - bar) / 2, w / 420, bar);
+  }
+  if (d.clip) {
+    g.fillStyle = "#ffb967";
+    g.fillRect((d.cue / d.clip.duration) * w, 0, 2, h);
+  }
+}
+function draw() {
+  if (!DJ) return;
+  const lead = leadDeck();
+  $("name").textContent = lead.name;
+  $("type").textContent =
+    "Deck " + lead.id + (lead.clip === demoBuffer ? " • Demo" : " • Local");
+  if (inBooth) {
+    fill($("boothVol"));
+    $("masterMeter").value = energy;
+    for (const d of decks) {
+      const t = position(d),
+        p = d.clip ? t / d.clip.duration : 0;
+      $(d.id + "Time").textContent =
+        time(t) + " / " + time(d.clip?.duration || 0);
+      $(d.id + "Bpm").textContent = d.score
+        ? ((60 * d.rate) / d.score.period).toFixed(1) + " BPM"
+        : d.clip
+          ? "Analyzing…"
+          : "— BPM";
+      $(d.id + "Seek").value = p * 1000;
+      scope($(d.id + "Wave"), d, p);
+    }
+  } else {
+    const t = position(lead),
+      p = t / lead.clip.duration;
+    $("elapsed").textContent = time(t);
+    $("duration").textContent = time(lead.clip.duration);
+    $("seek").value = p * 1000;
+    scope($("wave"), lead, p);
+  }
+}
+function booth(show) {
+  if (!DJ) return;
+  halt();
+  inBooth = show;
+  window.atDecks = show;
+  $("console").hidden = !show;
+  for (const el of document.querySelectorAll("article,footer,aside,#stick"))
+    el.hidden = show;
+  $("booth").textContent = show ? "Exit booth" : "DJ booth";
+  if (show) {
+    $("boothVol").value = $("vol").value;
+    x = 0;
+    z = 1.04;
+    yaw = Math.PI;
+    pitch = -0.17;
+    update();
+  } else {
+    if (phones) monitor(null);
+    choose(0, true);
+  }
+  draw();
+}
+$("booth").hidden = !DJ;
+if (DJ) {
+  demoBuffer = demo();
+  decks.push(makeDeck("A"), makeDeck("B"));
+  assign(decks[0], demoBuffer, "Soft Focus");
+  $("wave").width = 960;
+  $("wave").height = 100;
+  $("booth").onclick = () => booth(!inBooth);
+  $("floor").onclick = () => booth(false);
+  crossfade();
+  $("cross").oninput = crossfade;
+  $("middle").onclick = () => {
+    $("cross").value = 50;
+    crossfade();
+  };
+  $("play").onclick = async () => {
+    await ensureMixer();
+    if (source) {
+      for (const d of decks) {
+        d.resume = !!d.node;
+        pauseDeck(d);
+      }
+    } else if (decks.some((d) => d.resume)) {
+      for (const d of decks) {
+        if (d.resume) startDeck(d);
+        d.resume = false;
+      }
+    } else startDeck(decks[0]);
+  };
+  $("upload").onclick = () => $("file").click();
+  $("file").onchange = (e) => {
+    const d = leadDeck();
+    $("cross").value = d.id === "A" ? 0 : 100;
+    crossfade();
+    loadDeck(d, e.target);
+  };
+  $("seek").oninput = (e) => seekDeck(leadDeck(), +e.target.value / 1000);
+  $("boothVol").oninput = (e) => {
+    $("vol").value = e.target.value;
+    $("vol").dispatchEvent(new Event("input"));
+  };
+  draw();
+  setInterval(draw, 80);
+}
+
+// Learn absolute MIDI CCs and note-on buttons. No SysEx or device-specific driver.
+if (DJ) {
+  const controls = Array.from(document.querySelectorAll("[data-midi]"));
+  const chooser = $("targetControl");
+  const bindings = new Map();
+  let access,
+    learning = false;
+  for (const el of controls) chooser.add(new Option(el.dataset.midi, el.id));
+  const msg = (t) => ($("midiStatus").textContent = t);
+  function midiMessage({ data: [status, key, value] }) {
+    const type = status & 240;
+    const pitch = type === 224;
+    if (!pitch && type !== 176 && (type !== 144 || !value)) return;
+    const address = status + "-" + (pitch ? "pitch" : key);
+    if (learning) {
+      const el = $(chooser.value);
+      if ((pitch || type === 176) !== (el.type === "range"))
+        return msg(
+          el.type === "range"
+            ? "Move an absolute CC fader"
+            : "Press a MIDI note button",
+        );
+      for (const [k, v] of bindings) if (v === el) bindings.delete(k);
+      bindings.set(address, el);
+      learning = false;
+      msg(
+        el.dataset.midi +
+          " mapped • channel " +
+          ((status & 15) + 1) +
+          ", " +
+          key,
+      );
+      return;
+    }
+    const el = bindings.get(address);
+    if (!el) return;
+    if (type === 144) el.click();
+    else {
+      el.value =
+        Number(el.min || 0) +
+        (Number(el.max || 100) - Number(el.min || 0)) *
+          (pitch ? ((value << 7) + key) / 16383 : value / 127);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+  $("midi").onclick = () => {
+    $("mapping").showModal();
+    msg("Choose a control and press Learn. Mappings last until reload.");
+  };
+  $("learn").onclick = async () => {
+    if (!navigator.requestMIDIAccess)
+      return msg("Web MIDI unavailable. Try desktop Chrome or Edge.");
+    try {
+      access ??= await navigator.requestMIDIAccess({ sysex: false });
+      const attach = () => {
+        for (const port of access.inputs.values())
+          port.onmidimessage = midiMessage;
+        msg(
+          access.inputs.size
+            ? "Listening for MIDI…"
+            : "Waiting for a MIDI device…",
+        );
+      };
+      learning = true;
+      access.onstatechange = attach;
+      attach();
+    } catch {
+      msg("MIDI unavailable. Check site permissions.");
+    }
+  };
+  $("unmap").onclick = () => {
+    for (const [k, v] of bindings)
+      if (v.id === chooser.value) bindings.delete(k);
+    learning = false;
+    msg("Mapping cleared");
+  };
+  $("mapping").onclose = () => (learning = false);
+}

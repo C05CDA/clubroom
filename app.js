@@ -6,9 +6,7 @@ let room = 1,
   bypass = false,
   ctx,
   source,
-  buffer,
-  start,
-  offset = 0,
+  inBooth = false,
   master,
   original,
   processed,
@@ -53,7 +51,7 @@ function speaker() {
 }
 function update() {
   const [span, sy, sz] = speaker();
-  const y = 1.67;
+  const y = inBooth ? 2.77 : 1.67;
   look(x, y, z, yaw, pitch);
   $("deg").textContent = Math.round(yaw / rad) + "°";
   $("yaw").value = yaw / rad;
@@ -142,6 +140,7 @@ $("yaw").oninput = (e) => {
   update();
 };
 function move(a, b, manual = true) {
+  if (inBooth) return;
   x = clamp(a, -r.w * 0.46, r.w * 0.46);
   z = clamp(b, r.sz + 0.6, r.d * 0.98);
 
@@ -273,7 +272,10 @@ function animate(time) {
   const ease = 1 - Math.exp(-dt * 13);
   vx += (speed * (right * Math.cos(yaw) + forward * Math.sin(yaw)) - vx) * ease;
   vz += (speed * (right * Math.sin(yaw) - forward * Math.cos(yaw)) - vz) * ease;
-  if (destination) {
+  if (inBooth) {
+    vx = vz = 0;
+    destination = null;
+  } else if (destination) {
     const [a, b] = destination;
     const f = Math.hypot(a - x, b - z) < 0.003 ? 1 : 1 - Math.exp(-dt * 10);
     move(x + f * (a - x), z + f * (b - z), false);
@@ -316,9 +318,11 @@ function animate(time) {
       energy,
       hit,
       $("lighting").value === "fog",
-      window.remoteCue
-        ? { ...window.remoteCue, flash: $("flashes").checked }
-        : showState(),
+      {
+        ...(window.remoteCue || showState()),
+        flash: $("flashes").checked,
+        desk: deskState(),
+      },
     );
   }
   window.updateGuests?.(dt, hit, energy);
@@ -393,40 +397,6 @@ function demo() {
   }
   return b;
 }
-function now() {
-  return source ? (ctx.currentTime - start + offset) % buffer.duration : offset;
-}
-function stop() {
-  if (source) {
-    offset = now();
-    source.stop();
-    source.disconnect();
-    source = null;
-    resetLights();
-  }
-  refreshSignals();
-  $("play").textContent = "▶︎";
-  $("play").ariaLabel = "Play";
-}
-function play() {
-  source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
-  if (!analyser)
-    analyser = new AnalyserNode(ctx, {
-      fftSize: 1024,
-      smoothingTimeConstant: 0.26,
-      maxDecibels: -6,
-    });
-  source.connect(analyser);
-  if (window.broadcast) source.connect(window.broadcast);
-  source.connect(original);
-  source.connect(bass);
-  start = ctx.currentTime;
-  source.start(0, offset);
-  $("play").textContent = "Ⅱ";
-  $("play").ariaLabel = "Pause";
-}
 async function ready() {
   if (!initializing) {
     $("play").disabled = true;
@@ -441,63 +411,20 @@ async function ready() {
   await initializing;
   await ctx.resume();
 }
-$("play").onclick = async () => {
-  try {
-    await ready();
-    source ? stop() : play();
-  } catch (e) {
-    console.error(e);
-    alert("Audio could not start. Reload in a modern browser over HTTPS.");
-  }
-};
-$("upload").onclick = () => $("file").click();
-$("file").onchange = async (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  e.target.value = "";
-  try {
-    await ready();
-    const b = await ctx.decodeAudioData(await f.arrayBuffer());
-    if (b.numberOfChannels > 2) throw Error();
-    stop();
-    offset = 0;
-    demoBuffer = null;
-    buffer = b;
-    if (b.numberOfChannels === 1) {
-      buffer = ctx.createBuffer(2, b.length, b.sampleRate);
-      for (let i = 0; i < 2; i++) buffer.copyToChannel(b.getChannelData(0), i);
-    }
-    $("name").textContent = f.name;
-    $("type").textContent = "Local track";
-    peaks();
-  } catch {
-    alert("Could not load this file. Try a mono or stereo WAV or MP3.");
-  }
-};
-$("seek").oninput = (e) => {
-  const running = !!source;
-  stop();
-  offset = (e.target.value / 1000) * buffer.duration;
-  if (running) play();
-};
-const wave = $("wave"),
-  g = wave.getContext("2d");
-let levels = [];
 function time(t) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
-let score, analysisWorker;
-function prepareShow() {
-  analysisWorker?.terminate();
-  score = null;
-  const clip = buffer;
+function prepareShow(deck) {
+  deck.worker?.terminate();
+  deck.score = null;
+  const clip = deck.clip;
   const levels = new Float32Array(Math.ceil(clip.duration * 100));
   const l = clip.getChannelData(0),
-    r = clip.getChannelData(1);
+    r = clip.numberOfChannels === 1 ? l : clip.getChannelData(1);
   const stride = clip.sampleRate / 100;
   let i = 0;
   function scan() {
-    if (clip !== buffer) return;
+    if (clip !== deck.clip) return;
     const end = Math.min(i + 2000, levels.length);
     for (; i < end; i++) {
       let power = 0;
@@ -510,13 +437,13 @@ function prepareShow() {
       levels[i] = Math.sqrt((power * 4) / stride);
     }
     if (i < levels.length) return setTimeout(scan, 0);
-    const worker = (analysisWorker = new Worker("show-analysis.js"));
+    const worker = (deck.worker = new Worker("show-analysis.js"));
     worker.onmessage = ({ data }) => {
       if (clip === demoBuffer) {
         data.period = 0.5;
         data.offset = 0;
       }
-      if (clip === buffer) score = data;
+      if (clip === deck.clip) deck.score = data;
       worker.terminate();
     };
     worker.postMessage(levels, [levels.buffer]);
@@ -524,14 +451,15 @@ function prepareShow() {
   scan();
 }
 function showState() {
-  const t = now();
+  const deck = leadDeck();
+  const score = deck.score,
+    buffer = deck.clip,
+    t = position(deck);
   const style = $("operator").value,
     flash = $("flashes").checked;
   if (!score) return { style, flash };
   const { drops, offset: origin, period, levels, average } = score;
-  const loops = Math.floor(
-    (ctx.currentTime - start + offset) / buffer.duration,
-  );
+  const loops = Math.floor(position(deck, false) / buffer.duration);
   const next = drops.find((d) => d > t) ?? Infinity;
   const prior = drops.findLast((d) => d <= t) ?? -Infinity;
   const i = Math.floor(t * 100);
@@ -552,44 +480,4 @@ function showState() {
   };
 }
 
-function peaks() {
-  prepareShow();
-  $("duration").textContent = time(buffer.duration);
-  const data = buffer.getChannelData(0);
-  levels = Array.from({ length: 500 }, (_, i) => {
-    let peak = 0;
-    for (
-      let j = Math.floor((i * data.length) / 500);
-      j < ((i + 1) * data.length) / 500;
-      j += Math.max(1, Math.floor(data.length / 200000))
-    )
-      peak = Math.max(peak, Math.abs(data[j]));
-    return peak;
-  });
-}
-function draw() {
-  if (window.guestMode) return;
-  const t = now(),
-    p = t / buffer.duration;
-  $("elapsed").textContent = time(t);
-  $("seek").value = p * 1000;
-  if (wave.width !== wave.clientWidth * 2 || wave.height !== 100) {
-    wave.width = wave.clientWidth * 2;
-    wave.height = 100;
-  }
-  g.clearRect(0, 0, wave.width, 100);
-  for (let i = 0; i < wave.width; i += 10) {
-    g.fillStyle = i / wave.width < p ? "#77f5ed" : "#797698";
-    const h = 4 + 90 * Math.sqrt(levels[Math.floor((i / wave.width) * 500)]);
-    for (let k = 0; k < h / 2; k += 8) {
-      g.fillRect(i, 50 + k, 7, 6);
-      g.fillRect(i, 42 - k, 7, 6);
-    }
-  }
-}
 select(0);
-let demoBuffer = demo();
-buffer = demoBuffer;
-peaks();
-draw();
-setInterval(draw, 60);

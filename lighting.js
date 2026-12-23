@@ -143,6 +143,10 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     dark = 1,
     accent = 0;
   const goal = new T.Color();
+  let oldBeat = 0,
+    motionBeat = 0,
+    lastPuff = "",
+    dim = 1;
   let beat = 0,
     period = 0.5,
     now = 0,
@@ -158,6 +162,7 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     hit,
     fog,
     {
+      desk = {},
       style = "auto",
       flash = false,
       grid,
@@ -230,10 +235,23 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       width = 0.76;
     }
     width *= 1 - 0.8 * build;
+    if (desk.pattern && desk.pattern !== "auto") look = desk.pattern;
+    const palette = {
+      ice: [0xa0faff, 0x3064ff],
+      cherry: [0xff0523, 0xdc0306],
+      sun: [0xff7a19, 0xffd26d],
+      lime: [0x74ff22, 0x00ffbb],
+      violet: [0x9021ff, 0xff42ff],
+    }[desk.gels];
+    if (palette) [a, b] = palette;
+    const delta = beat - oldBeat;
+    motionBeat +=
+      Math.abs(delta) > 2 ? 0 : (delta * Number(desk.speed ?? 100)) / 100;
+    oldBeat = beat;
     const fade = 1 - Math.exp(-dt * (film ? 0.62 : 3));
     colors[0].lerp(goal.setHex(a), fade);
     colors[1].lerp(goal.setHex(b), fade);
-    const phase = (beat * Math.PI) / (film ? 16 : 4);
+    const phase = (motionBeat * Math.PI) / (film ? 16 : 4);
     const lift = film ? 0.6 : look === "canopy" ? 0.58 : 1;
     const blackout = until < 0.68;
     dark += ((blackout ? 0.13 : 1) - dark) * (1 - Math.exp(-dt * 5));
@@ -245,16 +263,28 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       downbeat && !film && drive > 0.65 && until > 4 && since > 3,
     );
     // One shutter for every light, including reflected light in the fog.
-    const shutter = rig ? 0.22 + 0.78 * pulse : dark;
+    dim +=
+      ((desk.blackout ? 0 : Number(desk.brightness ?? 100) / 100) - dim) *
+      (1 - Math.exp(-dt * 5));
+    const shutter = dim * (rig ? 0.22 + 0.78 * pulse : dark);
     mirror += (+disco - mirror) * fade;
     ball.visible = mirror > 0.05;
     ball.scale.setScalar(mirror);
     ball.rotation.y = now * 0.72;
     const fans =
-      !film && !disco && (rave || slot === 3 || slot === 6 || build > 0.3);
+      desk.lasers === "on"
+        ? true
+        : desk.lasers === "off"
+          ? false
+          : !film &&
+            !disco &&
+            (rave || slot === 3 || slot === 6 || build > 0.3);
     laserPower += ((fans ? 0.33 + 0.45 * drive : 0) - laserPower) * fade;
     laser.visible = rig ? !!pulse : laserPower > 0.015;
-    laser.material.opacity = rig ? 0.82 * pulse : laserPower * dark;
+    laser.material.opacity =
+      desk.lasers === "off"
+        ? 0
+        : dim * (rig ? 0.82 * pulse : laserPower * dark);
     laser.material.color.copy(colors[slot % 2]);
     if (rave) laser.material.color.setHex(slot % 2 ? 0x00ff98 : 0x44eaff);
     for (let i = 0; i < 22; i++) {
@@ -292,7 +322,7 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     for (const lens of blinders) {
       lens.visible = pulse > 0;
       lens.material.color.setHex(rig ? 0xffffff : 0xffd697);
-      lens.material.opacity = pulse * 0.85;
+      lens.material.opacity = pulse * 0.85 * dim;
     }
     accent += ((look === "chase" || rave ? 1 : 0.22) - accent) * fade;
     effects.set(now, mirror, accent, shutter);
@@ -308,6 +338,10 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       drive > 0.7
     )
       burst = now;
+    if (fog && desk.fogCue && desk.fogCue !== lastPuff) {
+      lastPuff = desk.fogCue;
+      burst = now;
+    }
     if (!fog) burst = -20;
     const intensity =
       (0.18 + 0.65 * drive + 0.17 * hit + 0.28 * drop) * lift * dark;
@@ -338,13 +372,15 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
         beam.scale.x + (width * (row ? 2 : 1) + 0.08 - beam.scale.x) * fade;
       beam.scale.set(radius, dir.length(), radius);
       beam.quaternion.setFromUnitVectors(down, dir.normalize());
-      const power = rig
-        ? pulse
-        : intensity *
-          (row ? 0.55 : 1) *
-          (look === "chase"
-            ? 0.18 + 0.82 * (0.5 + 0.5 * wave) ** 3
-            : 0.82 + 0.18 * wave);
+      const power =
+        dim *
+        (rig
+          ? pulse
+          : intensity *
+            (row ? 0.55 : 1) *
+            (look === "chase"
+              ? 0.18 + 0.82 * (0.5 + 0.5 * wave) ** 3
+              : 0.82 + 0.18 * wave));
       const color = rig
         ? goal.setHex(0xe4f5ff)
         : colors[(Math.abs(k) + row) % 2];

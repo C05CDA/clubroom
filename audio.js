@@ -59,7 +59,8 @@ async function init() {
   original = level(+bypass);
   processed = level(+!bypass);
   original.connect(master);
-  processed.connect(master);
+  window.roomMonitor = level(1);
+  processed.connect(window.roomMonitor).connect(master);
   bass = biquad("lowshelf", 130);
   treble = biquad("highshelf", 3500);
   filter = biquad("peaking", 370, 1.35);

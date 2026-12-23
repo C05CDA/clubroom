@@ -58,35 +58,32 @@ function material(r) {
     vertexShader: `
 
  attribute vec4 paint;
- attribute vec3 motion;
+ attribute vec3 motion; attribute float pivot;
  uniform vec3 music;
  varying vec4 pigment; varying vec3 pos; varying vec3 norm;
  void main(){
- pos=position;norm=normal;pigment=paint;
+ pos=(modelMatrix*vec4(position,1.)).xyz;norm=mat3(modelMatrix)*normal;pigment=paint;
  vec3 point=position;
  // Phase varies by person. Feet stay grounded while legs bend and shoulders sway.
- if(motion.x<0.){
-   // Pivot the seated head around the neck. Each listener keeps an individual phase.
-   float phase=-motion.x;
-   float nod=music.y*(.18+.16*sin(phase))+music.z*.26*sin(music.x*3.1+phase);
-   float tilt=music.z*.34*sin(music.x*1.9+phase);
-   vec2 local=position.yz-motion.yz;
-   local.x+=.18;
-   point.yz=mat2(cos(nod),-sin(nod),sin(nod),cos(nod))*local+motion.yz-vec2(.18,0.);
-   point.x+=tilt*local.x;
-   point.y-=.03*music.y*(.7+.3*cos(phase));
- }
  if(motion.x>0.){
    float phase=motion.x;
-   float hit=music.y*(.65+.32*sin(phase));
-   float sway=sin(music.x*3.4+phase)*music.z;
+   float t=music.x;
+   float drive=clamp(music.z*1.35,0.,1.);
+   float hit=music.y*(.56+.42*sin(phase));
+   float groove=t*(3.13+step(3.,phase)*1.57)+phase;
+   float stepSide=sin(groove)*drive;
+   float high=smoothstep(.35,.91,sin(t*.81+phase*4.))*drive;
+   float hop=max(0.,sin(groove*2.))*high*.13;
    float weight=clamp(position.y/max(.1,motion.y-.68),0.,1.);
-   point.y-=weight*hit*.17;
-   point.x+=weight*(sway*.135+hit*.05);
+   point.y+=hop-weight*(hit*.14+abs(stepSide)*.067);
+   point.x+=weight*(stepSide*.18+hit*.06);
+   point.z+=weight*(cos(groove)*.094*drive);
    if(motion.z!=0.){
-     float reach=clamp((position.y-motion.y+.36)/.56,0.,1.);
-     point.x+=reach*motion.z*hit*.16;
-     point.y+=reach*hit*.15;
+     float lift=smoothstep(.05,.87,sin(t*1.1+phase*2.+motion.z))*drive;
+     float angle=motion.z*(.16+lift*2.22+hit*.48+high*.38);
+     vec2 local=position.xy-vec2(pivot,motion.y-.19);
+     point.xy+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*local-local;
+     point.z+=local.y*.52*stepSide;
    }
  }
  vec4 p=projectionMatrix*modelViewMatrix*vec4(point,1.);
@@ -162,6 +159,10 @@ function add(g, x, y, z, c, kind = 0, rot = 0) {
   const m = new Float32Array(g.attributes.position.count * 3);
   if (dancer) for (let i = 0; i < m.length; i += 3) m.set(dancer, i);
   g.setAttribute("motion", new T.BufferAttribute(m, 3));
+  g.setAttribute(
+    "pivot",
+    new T.BufferAttribute(new Float32Array(m.length / 3).fill(x), 1),
+  );
   pieces.push(g);
 }
 function box(x, y, z, w, h, d, c = black, k = 0, rot = 0) {
@@ -243,8 +244,51 @@ function venue(r, count) {
     large = outside;
   const scale = large ? 1.82 : 1;
   box(0, 0.55, sz * 0.5, stage, 1.1, sz);
-  box(0, 1.77, sz * 0.74, stage * 0.32, 1.4, 1.6);
-  box(0, 1.81, sz * 0.74 + 0.83, stage * 0.31, 0.07, 0.07, theme[1], 1);
+  box(0, 1.53, 2.22, 3.2, 0.88, 1.12);
+  for (const side of sides) {
+    box(side * 0.94, 2.01, 2.22, 0.96, 0.095, 1.04, steel);
+    for (const [rad, y, color] of [
+      [0.35, 2.075, black],
+      [0.29, 2.09, side > 0 ? cyan : pink],
+      [0.27, 2.1, black],
+      [0.084, 2.12, steel],
+    ])
+      add(
+        new T.CylinderGeometry(rad, rad, 0.02, 16),
+        side * 0.94,
+        y,
+        2.25,
+        color,
+        1,
+      );
+    for (let i = 0; i < 4; i++)
+      box(
+        side * (0.65 + i * 0.18),
+        2.08,
+        1.84,
+        0.12,
+        0.02,
+        0.08,
+        i === 1 ? amber : cyan,
+        1,
+      );
+  }
+  for (let i = -3; i <= 3; i++) {
+    box(i * 0.105, 2.005, 2.22, 0.023, 0.04, 0.68, steel);
+    box(i * 0.105, 2.04, 2.04 + 0.14 * Math.sin(i), 0.08, 0.04, 0.065, ivory);
+    for (let j = 0; j < 4; j++)
+      box(
+        i * 0.105,
+        2.05,
+        2.34 + j * 0.074,
+        0.05,
+        0.05,
+        0.04,
+        j === 3 ? amber : cyan,
+        1,
+      );
+  }
+  box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
   for (let j = -13; j <= 13; j++) {
     let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
     box(
@@ -319,6 +363,7 @@ function venue(r, count) {
     if (Math.abs(x) > 1.24) person(x, 1.44 + random(i * 17) * 0.37, z, 0, i);
   }
 }
+const shirts = [0x342057, 0x222141, 0x82324f, 0x245066, 0x24172d];
 function person(x, y, z, base, i) {
   if (!base) {
     add(
@@ -331,7 +376,7 @@ function person(x, y, z, base, i) {
     dancer = [0.1 + random(x + z) * 6.28, y, 0];
   }
   if (base) dancer = [-0.1 - random(x * 11 + z) * 6.28, y, z];
-  const col = [0x342057, 0x222141, 0x82324f, 0x245066, 0x24172d][i % 5];
+  const col = shirts[i % 5];
   add(new T.IcosahedronGeometry(0.137), x, y, z, 0x71434c);
   add(
     new T.IcosahedronGeometry(0.142),
@@ -346,17 +391,8 @@ function person(x, y, z, base, i) {
     for (let side of sides) {
       dancer[2] = 0;
       box(x + side * 0.093, (y - 0.66) / 2, z, 0.149, y - 0.66, 0.17, black);
-      const raised = i % 5 === 1;
-      dancer[2] = raised ? side : 0;
-      add(
-        new T.BoxGeometry(0.091, 0.549, 0.117).rotateZ(
-          side * (raised ? -0.42 : 0.18),
-        ),
-        x + side * 0.241,
-        y - (raised ? 0.038 : 0.415),
-        z,
-        col,
-      );
+      dancer[2] = side;
+      box(x + side * 0.241, y - 0.464, z, 0.091, 0.549, 0.117, col);
     }
   dancer = null;
 }
@@ -455,29 +491,49 @@ const avatars = new Map();
 function avatar(p, role) {
   const body = new T.Group();
   scene.add(body);
-  const color = role === "DJ" ? 0xffad39 : role === "LX" ? 0x28ffee : 0xf041be;
-  function part(x, y, w, h, d, c) {
-    const m = new T.Mesh(
-      new T.BoxGeometry(w, h, d),
-      new T.MeshBasicMaterial({ color: c }),
-    );
-    m.position.set(x, y, 0);
+  const seed = [...p.id].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const col = shirts[seed % shirts.length];
+  const cloth = material({ w: 18, d: 27 });
+  function part(geometry, x, y, z, color) {
+    const keep = pieces;
+    pieces = [];
+    add(geometry, 0, 0, 0, color);
+    const m = new T.Mesh(pieces.pop(), cloth);
+    pieces = keep;
+    m.position.set(x, y, z);
     body.add(m);
     return m;
   }
-  part(0, 1.15, 0.42, 0.64, 0.27, color);
-  part(0, 1.64, 0.32, 0.35, 0.32, 0xc27a62);
-  part(0, 1.81, 0.36, 0.13, 0.36, black);
-  part(0, 1.64, 0.42, 0.13, 0.19, cyan);
+  part(new T.IcosahedronGeometry(0.137), 0, 1.64, 0, 0x71434c);
+  part(
+    new T.IcosahedronGeometry(0.142),
+    0,
+    1.694,
+    0.01,
+    seed % 3 ? black : 0x492b41,
+  );
+  part(new T.CylinderGeometry(0.217, 0.146, 0.56, 6), 0, 1.226, 0, col);
   const arms = [],
     legs = [];
-  for (let side of [-1, 1]) {
-    const arm = part(side * 0.28, 1.4, 0.13, 0.59, 0.16, color);
-    arm.geometry.translate(0, -0.27, 0);
-    arms.push(arm);
-    const leg = part(side * 0.12, 0.85, 0.17, 0.85, 0.2, 0x443463);
-    leg.geometry.translate(0, -0.42, 0);
-    legs.push(leg);
+  for (const side of sides) {
+    arms.push(
+      part(
+        new T.BoxGeometry(0.091, 0.549, 0.117).translate(0, -0.274, 0),
+        side * 0.241,
+        1.45,
+        0,
+        col,
+      ),
+    );
+    legs.push(
+      part(
+        new T.BoxGeometry(0.149, 0.98, 0.17).translate(0, -0.49, 0),
+        side * 0.093,
+        0.98,
+        0,
+        black,
+      ),
+    );
   }
   const tag = document.createElement("canvas");
   tag.width = 384;
@@ -492,7 +548,7 @@ function avatar(p, role) {
   const label = new T.Sprite(
     new T.SpriteMaterial({ map: new T.CanvasTexture(tag), depthWrite: false }),
   );
-  label.position.y = 2.15;
+  label.position.y = 2.28;
   label.scale.set(1.7, 0.28, 1);
   body.add(label);
   body.position.set(p.x, 0, p.z);
@@ -545,11 +601,12 @@ window.updateGuests = (dt, hit, energy) => {
     const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const swing = motion ? Math.sin(stride * 6) : 0;
     const bounce = p.dance && motion ? 0.09 * (swing + 1) + 0.14 * hit : 0;
-    body.position.y = bounce;
+    body.position.y = p.booth ? 1.1 + bounce * 0.22 : bounce;
     body.rotation.z = p.dance ? swing * 0.13 : 0;
     for (let j = 0; j < 2; j++) {
       arms[j].rotation.z =
         (j ? 1 : -1) * (p.dance ? 2.36 + swing * 0.44 : 0.14);
+      arms[j].rotation.x = p.booth ? -1.1 + swing * 0.12 : walk * swing * 0.4;
       legs[j].rotation.x =
         (j ? 1 : -1) *
         (motion ? walk * Math.sin(stride * 10) * 0.59 + bounce : 0);
