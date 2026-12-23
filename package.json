@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "asc engine.ts -O3 --runtime stub --initialMemory 134 -o engine.wasm && esbuild scene.js --bundle --minify --outfile=room.js"
+  },
+  "devDependencies": {
+    "assemblyscript": "0.28.21",
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5"
+  }
+}

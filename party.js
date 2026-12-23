@@ -1,0 +1,390 @@
+// The DJ owns the roster. A guest may send only their pose and, if assigned,
+// lighting selections. Audio is tapped before the DJ's local spatial renderer.
+(() => {
+  const hostId = location.hash.slice(1);
+  const joining = /^club-[a-f0-9]{32}$/.test(hostId);
+  const uid = () => crypto.randomUUID().replaceAll("-", "");
+  const me = joining ? "guest-" + uid() : "club-" + uid();
+  const links = new Map();
+  let peer,
+    upstream,
+    live = false,
+    dancing = false,
+    name = joining ? "Guest" : "DJ",
+    operator = joining ? hostId : me;
+  let players = [],
+    incoming,
+    timeout,
+    remotePlaying = false;
+  const validName = (v) =>
+    typeof v === "string"
+      ? v
+          .replace(/[\x00-\x1F\u202A-\u202E\u2066-\u2069]/g, "")
+          .trim()
+          .slice(0, 18)
+      : "";
+  const retry = () => location.reload();
+  const status = (s) => ($("network").textContent = s);
+  const lights = () => ({
+    lighting: $("lighting").value,
+    style: $("operator").value,
+  });
+  function applyLights(data) {
+    if (!data) return;
+    const { lighting, style } = data;
+    if (
+      !["classic", "fog", "show"].includes(lighting) ||
+      !["festival", "cinematic", "disco", "auto", "underground"].includes(style)
+    )
+      return;
+    if ($("lighting").value !== lighting) {
+      $("lighting").value = lighting;
+      resetLights();
+      permissions();
+    }
+    if ($("operator").value !== style) {
+      $("operator").value = style;
+      $("operator").onchange();
+    }
+  }
+  function permissions() {
+    const allowed = operator === me;
+    $("operator").disabled = !allowed;
+    $("lighting").disabled = !allowed || reduceMotion.matches;
+    $("showOptions").textContent = allowed
+      ? $("operator").selectedOptions[0].text + " • Settings"
+      : "Flash settings";
+  }
+  reduceMotion.addEventListener("change", permissions);
+  function pose(id, v) {
+    if (!v || ![v.x, v.z, v.yaw].every(Number.isFinite)) return;
+    return {
+      id,
+      name: validName(v.name) || "Guest",
+      x: clamp(v.x, -8.28, 8.28),
+      z: clamp(v.z, 3.6, 26.46),
+      yaw: clamp(v.yaw, -Math.PI, Math.PI),
+      dance: !!v.dance,
+    };
+  }
+  function self() {
+    return { id: me, x, z, yaw, dance: dancing, name };
+  }
+  function renderRoster() {
+    $("list").replaceChildren();
+    for (const p of players) {
+      const row = document.createElement("p");
+      row.textContent =
+        p.name +
+        (p.id === me ? " (you)" : "") +
+        (p.id === (joining ? hostId : me) ? " • DJ" : "") +
+        (operator === p.id ? " • Lights" : "");
+      if (!joining && operator !== p.id) {
+        const btn = document.createElement("button");
+        btn.textContent = p.id === me ? "Take lights" : "Give lights";
+        btn.onclick = () => {
+          operator = p.id;
+          permissions();
+          renderRoster();
+        };
+        row.append(btn);
+      }
+      $("list").append(row);
+    }
+  }
+  $("roster").onclick = () => {
+    renderRoster();
+    $("players").showModal();
+  };
+  $("leave").onclick = () => location.assign(location.pathname + "?solo");
+  $("dance").onclick = () => {
+    dancing = !dancing;
+    $("dance").setAttribute("aria-pressed", dancing);
+    $("dance").textContent = dancing ? "Dancing ♫" : "Dance ♫";
+  };
+  $("alias").value = name;
+  $("connect").onclick = () => $("party").showModal();
+  $("invite").onclick = async () => {
+    const url = location.origin + location.pathname + "#" + me;
+    try {
+      await navigator.clipboard.writeText(url);
+      $("invite").textContent = "Copied ✓";
+      setTimeout(() => ($("invite").textContent = "Copy invite"), 1800);
+    } catch {
+      prompt("Share this invite", url);
+    }
+  };
+  function showPlayers(next) {
+    const changed =
+      players.length !== next.length ||
+      next.some(
+        (v, i) => players[i]?.id !== v.id || players[i]?.name !== v.name,
+      );
+    players = next;
+    $("roster").textContent = "Floor · " + players.length;
+    if (changed && $("players").open) renderRoster();
+    window.syncPeople(
+      players.filter((p) => p.id !== me),
+      joining ? hostId : me,
+      operator,
+    );
+  }
+  window.drawGuests = (m) => {
+    for (const p of players)
+      if (p.id !== me) {
+        m.fillStyle = p.id === (joining ? hostId : me) ? "#ffc466" : "#ff66cd";
+        m.fillRect(165 + (p.x * 336) / r.w, (p.z * 234) / r.d - 3, 10, 10);
+      }
+  };
+  function send(link, data) {
+    if (link?.open && !(link.dataChannel?.bufferedAmount > 32000))
+      link.send(data);
+  }
+  function tick() {
+    if (!live) return;
+    if (joining) {
+      send(upstream, {
+        pose: self(),
+        lights: operator === me ? lights() : null,
+      });
+      return;
+    }
+    showPlayers([self(), ...Array.from(links.values(), (v) => v.player)]);
+    const cue = source ? showState() : {};
+    delete cue.flash;
+    const packet = {
+      players,
+      operator,
+      lights: lights(),
+      cue,
+      playing: !!source,
+      title: $("name").textContent.slice(0, 72),
+      crowd: people,
+    };
+    for (const { link } of links.values()) send(link, packet);
+  }
+  let failed = false;
+  function fail(reason) {
+    if (failed) return;
+    failed = true;
+    clearTimeout(timeout);
+    live = false;
+    window.liveMusic = false;
+    incoming?.disconnect();
+    peer?.destroy();
+    window.broadcast = null;
+    status(reason);
+    $("party").showModal();
+    $("warning").textContent = reason;
+    $("connect").hidden = false;
+    $("connect").textContent = "Retry";
+    $("connect").onclick = retry;
+    $("enter").disabled = false;
+    $("enter").textContent = "Reload to retry";
+    $("enter").onclick = retry;
+    $("invite").hidden = true;
+    showPlayers([self()]);
+    resetLights();
+  }
+  function connected() {
+    clearTimeout(timeout);
+    if (joining && !incoming)
+      timeout = setTimeout(
+        () => fail("Audio unavailable • try another network"),
+        20000,
+      );
+    live = true;
+    $("connect").hidden = true;
+    $("invite").hidden = joining;
+    $("party").close();
+    permissions();
+    status(joining ? "Connected" : "DJ • Live");
+    tick();
+  }
+  function accept(link) {
+    if (
+      !live ||
+      joining ||
+      links.size >= 7 ||
+      links.has(link.peer) ||
+      !/^guest-[a-f0-9]{32}$/.test(link.peer)
+    ) {
+      link.close();
+      return;
+    }
+    const entry = { link, player: { ...self(), name: "Guest", id: link.peer } };
+    links.set(link.peer, entry);
+    link.on("data", (v) => {
+      const p = pose(link.peer, v?.pose);
+      if (!p) return;
+      p.name = entry.alias ??= p.name;
+      entry.player = p;
+      if (link.peer === operator) applyLights(v.lights);
+    });
+    function remove() {
+      if (links.get(link.peer) !== entry) return;
+      links.delete(link.peer);
+      entry.call?.close();
+      if (operator === link.peer) {
+        operator = me;
+        permissions();
+      }
+      tick();
+    }
+    link.on("close", remove);
+    link.on("error", remove);
+    entry.call = peer.call(link.peer, window.broadcast.stream);
+    entry.call?.on("error", () => link.close());
+    tick();
+  }
+  function receive(packet) {
+    if (!packet || !Array.isArray(packet.players)) return;
+    if (operator !== packet.operator) {
+      operator = packet.operator;
+      permissions();
+      if ($("players").open) renderRoster();
+    }
+    if (operator !== me) applyLights(packet.lights);
+    // Flash consent belongs to each device. Never accept it over the wire.
+    window.remoteCue = {
+      ...packet.cue,
+      until: packet.cue?.until ?? Infinity,
+      since: packet.cue?.since ?? Infinity,
+      style: $("operator").value,
+    };
+    showPlayers(
+      packet.players
+        .slice(0, 8)
+        .map((p) => pose(p.id, p))
+        .filter(Boolean),
+    );
+    $("name").textContent = validName(packet.title) || "DJ stream";
+    remotePlaying = !!packet.playing;
+    window.liveMusic = !!incoming && remotePlaying;
+    status(
+      !incoming ? "Linking audio…" : remotePlaying ? "● Live" : "DJ paused",
+    );
+    if (!window.liveMusic) {
+      resetLights();
+      permissions();
+    }
+    const density = clamp(packet.crowd, 0, 1);
+    if (Number.isFinite(density) && density !== people) {
+      $("crowd").value = Math.round(density * 100);
+      $("crowd").oninput();
+      $("crowd").onchange();
+    }
+  }
+  function receiveCall(call) {
+    if (!joining || call.peer !== hostId || incoming) {
+      call.close();
+      return;
+    }
+    call.on("stream", (stream) => {
+      if (incoming) return;
+      clearTimeout(timeout);
+      // Chromium needs the remote track attached to a media element for playout.
+      const sink = $("stream");
+      sink.srcObject = stream;
+      sink.muted = true;
+      sink.play().catch(() => {});
+      incoming = ctx.createMediaStreamSource(stream);
+      analyser = new AnalyserNode(ctx, {
+        fftSize: 1024,
+        smoothingTimeConstant: 0.26,
+        maxDecibels: -6,
+      });
+      incoming.connect(analyser);
+      incoming.connect(bass);
+      window.liveMusic = remotePlaying;
+    });
+    call.on("close", () => {
+      if (live) fail("DJ stream ended");
+    });
+    call.on("error", () => fail("Audio connection failed"));
+    call.answer(undefined, {
+      sdpTransform: (s) =>
+        s.replace(
+          /a=fmtp:(\d+) ([^\r\n]*useinbandfec[^\r\n]*)/g,
+          "a=fmtp:$1 $2;stereo=1;maxaveragebitrate=192000",
+        ),
+    });
+  }
+  $("enter").onclick = async () => {
+    $("enter").disabled = true;
+    $("warning").textContent = "Connecting…";
+    name = validName($("alias").value) || name;
+    try {
+      await ready();
+      if (!joining) {
+        window.broadcast = ctx.createMediaStreamDestination();
+        source?.connect(window.broadcast);
+      }
+      timeout = setTimeout(
+        () => fail("No direct connection • try another network"),
+        25000,
+      );
+      peer = new Peer(me, {
+        config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] },
+        ...window.clubSignal,
+      });
+      peer.on("call", receiveCall);
+      peer.on("connection", (link) => link.on("open", () => accept(link)));
+      peer.on("error", (err) => {
+        if (!live || joining)
+          fail(
+            err.type === "peer-unavailable"
+              ? "DJ offline or link expired"
+              : "Connection failed • " + err.type,
+          );
+        else status("Guest link failed");
+      });
+      peer.on("disconnected", () => {
+        if (live) {
+          status("Signaling offline");
+          $("invite").hidden = true;
+        }
+      });
+      peer.on("open", () => {
+        if (!joining) {
+          connected();
+          return;
+        }
+        upstream = peer.connect(hostId, {
+          reliable: true,
+          serialization: "json",
+        });
+        upstream.on("data", receive);
+        upstream.on("open", connected);
+        upstream.on("close", () => {
+          if (live) fail("DJ left or floor full");
+        });
+      });
+    } catch (e) {
+      fail(e.message);
+    }
+  };
+  if (joining) {
+    window.guestMode = true;
+    $("partyTitle").textContent = "Join the floor";
+    $("enter").textContent = "Join & listen";
+    $("connect").textContent = "Join party";
+    $("name").textContent = "Waiting for DJ";
+    $("type").textContent = "Live stream";
+    for (const id of ["play", "upload", "file", "timeline"])
+      $(id).hidden = true;
+    $("crowd").disabled = true;
+    $("leave").textContent = "Leave party";
+    $("lighting").disabled = $("operator").disabled = true;
+    move(Math.random() * 4 - 2, 9 + Math.random() * 5);
+    $("party").showModal();
+  } else {
+    $("leave").textContent = "Reset session";
+    showPlayers([self()]);
+  }
+  window.addEventListener("pagehide", () => {
+    live = false;
+    peer?.destroy();
+  });
+  setInterval(tick, 100);
+})();

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clubroom • Live dance floor</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="35"
+          height="32"
+          viewBox="0 0 35 32"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+        >
+          <path d="M3 13v8M10 7v19M17 3v26M24 7v16M31 11v6" /></svg
+        >Clubroom</strong
+      >
+      <div class="tools">
+        <button id="sound" aria-label="Audio settings">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M5 2v20M12 2v20M19 2v20" />
+            <path stroke-width="5" d="M5 6v5M12 14v5M19 5v5" /></svg
+          ><span>Audio</span></button
+        ><button id="help">How to use &nbsp; ⓘ</button>
+      </div>
+    </header>
+    <nav id="session">
+      <button id="connect">Host party</button
+      ><button id="invite" hidden>Copy invite</button
+      ><button id="roster">Floor · 1</button
+      ><button id="dance" aria-pressed="false">Dance ♫</button
+      ><span id="network" role="status">Solo</span>
+    </nav>
+    <main>
+      <button hidden id="stopCamera">● Stop tracking</button>
+      <canvas
+        id="view"
+        tabindex="0"
+        aria-label="Drag to look around or use arrow keys to walk"
+      ></canvas>
+      <div id="clubControls">
+        Club lighting
+        <select id="lighting" aria-label="Club lighting">
+          <option value="classic">Classic</option>
+          <option value="show">Live show</option>
+          <option value="fog" selected>Live show + fog</option>
+        </select>
+        <button id="showOptions" hidden>Auto • Settings</button>
+      </div>
+      <div id="stick" aria-label="Drag to walk" role="group"><span></span></div>
+      <aside>
+        <div class="scope">Floor map <span id="feedState">IDLE</span></div>
+        <canvas
+          width="340"
+          height="240"
+          id="map"
+          aria-label="Drag to reposition listener"
+        ></canvas>
+        <div><span id="dist"></span><span id="deg"></span></div>
+      </aside>
+    </main>
+    <article>
+      <div>
+        <small>Listening position</small>
+        <div class="row">
+          <button id="prev" aria-label="Previous position">←</button
+          ><select id="seat" aria-label="Position"></select
+          ><button id="next" aria-label="Next position">→</button>
+        </div>
+      </div>
+      <div>
+        <small id="param">NPC crowd</small>
+        <div class="row">
+          <input id="crowd" type="range" value="67" aria-label="Crowd" /><output
+            id="people"
+          ></output>
+        </div>
+      </div>
+      <div>
+        <small>Head angle</small>
+        <div class="row">
+          <input
+            id="yaw"
+            type="range"
+            min="-180"
+            max="180"
+            value="0"
+            aria-label="Head angle"
+          /><button id="reset" title="Reset view and position">Reset</button>
+        </div>
+      </div>
+    </article>
+    <footer>
+      <button id="play" aria-label="Play">▶︎</button>
+      <div id="track">
+        <strong id="name">Soft Focus</strong>
+        <p id="type">Demo track</p>
+      </div>
+      <div id="timeline">
+        <time id="elapsed">0:00</time><canvas id="wave"></canvas
+        ><input
+          id="seek"
+          value="0"
+          type="range"
+          min="0"
+          max="1000"
+          aria-label="Seek"
+        /><time id="duration">0:16</time>
+      </div>
+      <div id="meter" aria-hidden="true"></div>
+      <label id="volume"
+        ><svg width="20" height="20" viewBox="0 0 24 24" fill="white">
+          <path d="M2 9h4l6-5v16l-6-5H2z" />
+          <path
+            d="M15 8q4 4 0 8m3-11q7 7 0 14"
+            stroke="white"
+            fill="none"
+          /></svg
+        ><input id="vol" type="range" value="65" aria-label="Volume"
+      /></label>
+      <button id="upload">＋ &nbsp; Load track</button
+      ><input id="file" type="file" accept="audio/*" hidden />
+    </footer>
+    <dialog>
+      <form method="dialog"><button style="float: right">Close ×</button></form>
+      <h2>Clubroom</h2>
+      <p>
+        Use headphones. Drag to turn, WASD or arrows to walk and Shift to
+        sprint. Tap the map to move. Dance shows your moves to other players.
+      </p>
+      <p>
+        Host a party and copy the invite to friends. Keep this tab open. The DJ
+        streams the demo or a local track and can assign lighting in Floor. Each
+        person chooses their own flash preference.
+      </p>
+    </dialog>
+    <dialog id="showDialog" aria-labelledby="showTitle">
+      <form method="dialog"><button style="float: right">Done ×</button></form>
+      <h2 id="showTitle">Light jockey</h2>
+      <label
+        >Lighting style
+        <select id="operator">
+          <option value="auto">Auto</option>
+          <option value="underground">Underground</option>
+          <option value="festival">Festival</option>
+          <option value="disco">Disco</option>
+          <option value="cinematic">Cinematic</option>
+        </select></label
+      >
+      <p>
+        Auto follows the track. Try Underground for deep reds, Festival for
+        laser fans, Disco for mirror-ball reflections or Cinematic for slow
+        golden sweeps.
+      </p>
+      <p>Choose Live show + fog to include CO₂ jets on drops.</p>
+      <label
+        ><input id="flashes" type="checkbox" autocomplete="off" /> Enable
+        full-rig strobe and blinders</label
+      >
+      <p>
+        The whole rig can flash three times a second for three seconds. Flashing
+        lights can trigger seizures. Leave this off if you are sensitive to
+        flashes.
+      </p>
+    </dialog>
+    <script src="room.js"></script>
+    <dialog id="settings">
+      <form method="dialog"><button style="float: right">Done ×</button></form>
+      <h2>Audio settings</h2>
+      <p id="status" role="status">Ready</p>
+      <label
+        >Head profile<select id="head">
+          <option>D1</option>
+          <option>D2</option>
+        </select></label
+      >
+      <label
+        >Headphone correction<select id="headphones">
+          <option value="">Off</option>
+        </select></label
+      >
+      <p>
+        Applies to both Original and Room. Leave off if your headphones already
+        use correction.
+      </p>
+      <label
+        >Late reverb <output id="wetValue">100%</output
+        ><input type="range" id="ambience" min="0" max="160" value="100"
+      /></label>
+      <label id="subRow"
+        >Mono subwoofer <output id="subValue">100%</output
+        ><input type="range" id="sub" min="0" max="150" value="100"
+      /></label>
+      <h3>Head tracking</h3>
+      <p>
+        Face the camera, then start. Tracking loads MediaPipe from jsDelivr and
+        Google. Video stays on this device. Switching tabs stops the camera.
+      </p>
+      <button id="trackHead">Start camera</button
+      ><button id="center" disabled>Recenter</button>
+      <p id="tracking" role="status">Off</p>
+      <a href="acoustics/NOTICE.md" target="_blank" rel="noopener"
+        >Recording and EQ credits ↗</a
+      >
+    </dialog>
+    <script src="audio.js"></script>
+    <script src="signals.js"></script>
+    <script src="app.js"></script>
+    <script src="settings.js"></script>
+    <dialog id="party">
+      <form method="dialog"><button style="float: right">Close ×</button></form>
+      <h2 id="partyTitle">Open the floor</h2>
+      <label
+        >Display name <input id="alias" maxlength="18" placeholder="Your name"
+      /></label>
+      <p id="info">
+        Direct WebRTC connections share your network address with peers. PeerJS
+        Cloud coordinates connections. Only invite people you trust. Play music
+        you have permission to share.
+      </p>
+      <button id="enter">Start hosting</button>
+      <p id="warning" role="status"></p>
+    </dialog>
+    <dialog id="players">
+      <form method="dialog"><button style="float: right">Close ×</button></form>
+      <h2>On the floor</h2>
+      <div id="list"></div>
+      <button id="leave">Leave party</button>
+    </dialog>
+    <audio id="stream" muted hidden></audio>
+    <script src="peerjs.min.js"></script>
+    <script src="party.js"></script>
+  </body>
+</html>
