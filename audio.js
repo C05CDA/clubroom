@@ -281,6 +281,7 @@ function spatialize(span, sy, sz, y, distance) {
       0.83,
   );
   pending = {
+    occlusion: $("occlusion").checked,
     mix,
     r: { ...r, d: hall },
     x,

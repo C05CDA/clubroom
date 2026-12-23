@@ -245,9 +245,106 @@ const clubs = {
     ],
   },
 };
+// Service positions face across each counter. Seats have a separate walk-up point.
+function bar(counter, staff, from, to) {
+  return { counter, staff, from, to, side: Math.sign(staff - counter) };
+}
+function sofa(x, z, yaw, count, spacing = 1.35) {
+  return Array.from({ length: count }, (_, i) => {
+    const a = x + i * spacing * Math.cos(yaw),
+      b = z + i * spacing * Math.sin(yaw);
+    return {
+      x: a,
+      z: b,
+      yaw,
+      frontX: a + Math.sin(yaw) * 1.12,
+      frontZ: b - Math.cos(yaw) * 1.12,
+    };
+  });
+}
+Object.assign(clubs.pulse, {
+  walls: [],
+  furniture: [
+    [-9, -6.5, 20, 25.5],
+    [7, 9, 20, 26],
+  ],
+  bars: [bar(-6.5, -7.73, 20.5, 25)],
+  chairs: sofa(7.6, 25, -Math.PI / 2, 4),
+  exit: [0, 26.35],
+});
+clubs.pulse.seats.push(["Bar", -5.3, 23], ["Sofas", 6.3, 23]);
+Object.assign(clubs.relay, {
+  bars: [bar(-5.6, -7.32, 22.5, 27.5)],
+  chairs: sofa(7.62, 27, -Math.PI / 2, 4, 1.4),
+  exit: [3, 39.3],
+});
+Object.assign(clubs.arches, {
+  bars: [bar(6, 7.63, 30.75, 43.25), bar(-34, -35.1, 32.5, 40.5)],
+  chairs: [...sofa(-7.56, 34, Math.PI / 2, 7), ...sofa(7, 52.4, 0, 1)],
+  exit: [-35, 28],
+});
+Object.assign(clubs.glade, {
+  bars: [bar(10.85, 11.8, 13.5, 18.5)],
+  chairs: [...sofa(-6, 29.35, 0, 3, 1), ...sofa(-4, 24.65, Math.PI, 3, 1)],
+  exit: [0, 39],
+});
+for (const s of clubs.glade.chairs) s.frontZ = s.z > 27 ? 28.5 : 25.5;
+for (const s of clubs.pulse.chairs) s.frontX = 6;
+const shelves = [
+  [-8, 6, 16],
+  [8, 6, 16],
+  ...[-8, -4, 0, 4, 8].map((x) => [x, 20, 29]),
+];
+clubs.market = {
+  ...r,
+  name: "Nightmart",
+  market: true,
+  w: 26,
+  d: 36,
+  h: 5.8,
+  rt: 1.04,
+  reflect: 0.49,
+  low: 5,
+  walls: [],
+  shelves,
+  furniture: [
+    ...shelves.map(([a, f, t]) => [a - 0.6, a + 0.6, f, t]),
+    [-13, -10, 20, 29],
+    [10, 13, 20, 29],
+    [-12.8, -11.8, 5, 16],
+    [11.8, 12.8, 5, 16],
+    [-8, -6, 31, 34],
+    [6, 8, 31, 34],
+  ],
+  bars: [bar(-10, -11, 20.6, 28.4)],
+  chairs: sofa(10.65, 28, -Math.PI / 2, 6),
+  exit: [0, 35.35],
+  seats: [
+    ["Main floor", 0, 12],
+    ["Front row", 1, 5],
+    ["Juice bar", -9.45, 24],
+    ["Aisle 03", 2, 27],
+    ["Checkout", 0, 33],
+    ["Chill zone", 9.34, 25],
+  ],
+};
+// Shared geometry for collision, rendering, acoustics and navigation.
+// Keep the back row clear where it would intersect the sofas or counters.
+for (const club of Object.values(clubs)) {
+  club.columns = [];
+  if (club.forest) continue;
+  for (const side of [-1, 1])
+    for (const i of club.hall ? [1, 4, 7] : [1, 4]) {
+      const a = side * club.w * 0.385,
+        b = club.sz + (i * (club.hall || club.d)) / 9;
+      club.columns.push([a, b]);
+      club.furniture.push([a - 0.25, a + 0.25, b - 0.25, b + 0.25]);
+    }
+}
 window.venueKey = "pulse";
 window.switchClub = (key) => {
   if (!Object.hasOwn(clubs, key) || key === window.venueKey) return;
+  window.resetSocial?.();
   window.venueKey = key;
   r = clubs[key];
   $("venue").value = key;
@@ -288,6 +385,18 @@ function blocked(a, b) {
 }
 function area() {
   if (inBooth || z <= 3) return "DJ booth";
+  if (r === clubs.pulse && z > 19 && Math.abs(x) > 4)
+    return x < 0 ? "Bar" : "Sofas";
+  if (r.market)
+    return z > 30
+      ? "Checkout"
+      : z < 19 && Math.abs(x) < 7
+        ? "Dance floor"
+        : x < -8.6 && z >= 20
+          ? "Juice bar"
+          : x > 8.6 && z >= 20
+            ? "Chill zone"
+            : "Aisles";
   if (r.forest)
     return x > 7 && z > 12 && z < 21
       ? "Forest bar"
@@ -326,8 +435,9 @@ function update() {
       : window.rackView === "All"
         ? 3.46
         : 3.18
-    : 1.67 + window.stageHeight(x, z);
+    : (window.social?.seat >= 0 ? 1.19 : 1.67) + window.stageHeight(x, z);
   $("place").textContent = r.name + " / " + area();
+  window.socialHUD?.();
   look(x, y, z, yaw, pitch);
   $("deg").textContent = Math.round(yaw / rad) + "°";
   $("yaw").value = yaw / rad;
@@ -411,6 +521,7 @@ let destination,
   vx = 0,
   vz = 0;
 function choose(n, instant = false) {
+  window.standUp?.();
   seat = (n + r.seats.length) % r.seats.length;
   $("seat").value = seat;
   releaseStick();
@@ -418,18 +529,27 @@ function choose(n, instant = false) {
   vx = vz = 0;
   const [, a, b] = r.seats[seat];
   destination = null;
-  if (instant || r.forest || z < 5 || r.hall || reduceMotion.matches) {
+  if (
+    instant ||
+    r.market ||
+    r.forest ||
+    z < 5 ||
+    r.hall ||
+    reduceMotion.matches
+  ) {
     x = a;
     z = b;
   } else destination = [a, b];
   pitch = r.forest && seat === 0 ? 0.12 : 0;
-  yaw = r.forest
-    ? [0, 0, Math.PI / 2, -Math.PI / 2, 0.84, 0][seat]
-    : r.arches
-      ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
-      : r.hall && seat === 2
-        ? -Math.PI / 2
-        : 0;
+  yaw = r.market
+    ? [0, 0, -Math.PI / 2, 0, 0, Math.PI / 2][seat]
+    : r.forest
+      ? [0, 0, Math.PI / 2, -Math.PI / 2, 0.84, 0][seat]
+      : r.arches
+        ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
+        : r.hall && seat === 2
+          ? -Math.PI / 2
+          : 0;
   update();
 }
 function select() {
@@ -461,6 +581,10 @@ $("yaw").oninput = (e) => {
   update();
 };
 function move(a, b, manual = true) {
+  if (window.social?.seat >= 0) {
+    window.standUp();
+    return;
+  }
   if (inBooth) return;
   const steps = Math.ceil(Math.hypot(a - x, b - z) / 0.16);
   const dx = (a - x) / steps,
@@ -505,9 +629,11 @@ for (const el of [$("map"), $("view")]) {
         destination[0] = clamp(destination[0], -r.w * 0.46, r.w * 0.46);
 
       $("seat").value = -1;
-      if (r.forest || r.hall || z < 5 || destination[1] < 5) {
+      if (r.furniture || z < 5 || destination[1] < 5) {
         if (!blocked(...destination)) {
-          [x, z] = destination;
+          const target = destination;
+          window.standUp?.();
+          [x, z] = target;
           update();
         }
         destination = null;
@@ -676,6 +802,7 @@ function animate(time) {
       },
     );
   }
+  window.socialTick?.(dt, hit, lowAvg);
   window.updateGuests?.(dt, hit, energy);
   window.flushScene();
 }

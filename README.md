@@ -12,9 +12,20 @@
 
 ## Explore
 
-Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay, Arches and Afterglow without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
+Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay, Arches, Afterglow and Nightmart without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
 
 Relay is an original simulation. Its directional sound follows the openings between rooms, with frequency-dependent attenuation and a longer local decay in the tiled washroom. These parameters are estimates. Every listener renders their own position from the same stereo mix.
+
+### On the floor
+
+- Switch views with **V**. Third person follows your avatar and moves in near walls. Your ears stay at player height. Open **M → Edit character** for a live preview and a look saved in this browser.
+- Approach a counter and press **E** or tap **Order**. Choose a complimentary drink and stay nearby until the bartender serves it. Use **G** to sip. Each cup has four sips.
+- Press **E** near an available bench or sofa to sit. Press **E** again or start walking to stand. Outfits, drinks and seating are shared with guests.
+- The menu lets you turn off bass-driven camera vibration or direct sound shading independently. The latter estimates high-frequency loss per main speaker behind pillars, trees and stocked shelves. The original reflected sound and doorway routes stay active.
+
+### Nightmart
+
+Select **05 / Nightmart** for a supermarket rave. The express checkout faces the dance floor. Walk past the chilled cases and stocked aisles to the juice counter on the left or benches on the right. The tiled store uses a shorter estimated decay than Pulse.
 
 ### Afterglow
 
@@ -79,6 +90,6 @@ Run `npm ci`, `npm run build`, `node test.mjs`, then `python -m http.server 8080
 
 ### Crowd routines
 
-NPCs share a room clock and follow staggered 80–120 minute schedules. Friends meet twice per cycle, with separate trips to the bar roughly every 40–60 minutes where available. Relay and Arches include one washroom visit per cycle. Pulse uses floor breaks and conversation spots, and Afterglow includes the forest bar and campfire. Routines start in progress.
+NPCs share a room clock and follow staggered 80–120 minute schedules. Friends meet twice per cycle, with separate trips to the bar roughly every 40–60 minutes where available. Relay and Arches include one washroom visit per cycle. Pulse has a rear bar and sofas, and Afterglow includes the forest bar and campfire. Routines start in progress.
 
-The crowd slider stays local. Nearby people make room for players, so exact positions can differ slightly across clients. Reduced motion freezes the routines.
+The host sets the crowd limit. Visitors head to exits and return on staggered schedules. A small subset of dancers react to analyzed drops, with at least 24 seconds between reactions. Nearby people make room for players, so exact positions can differ slightly across clients. Reduced motion freezes the routines.

@@ -419,6 +419,7 @@ function draw() {
   }
 }
 function booth(show) {
+  if (show) window.standUp?.();
   if (show && !inBooth) returnSpot = { x, z, yaw, pitch, room: r };
   halt();
   document.body.classList.toggle("mixing", show && DJ);

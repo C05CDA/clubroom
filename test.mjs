@@ -162,15 +162,17 @@ const venues = runInNewContext(
 for (const r of Object.values(venues)) {
   const simulation = crowd(r, 1);
   assert.equal(crowd(r, 0).update(0).length, 0);
-  const seen = new Set();
+  const seen = new Set(),
+    counts = new Set();
   for (let time = 0; time < 7400; time += 67) {
     const people = simulation.update(time, [{ x: 0, z: 13 }]);
-    for (const a of people) {
+    counts.add(people.length);
+    for (const [index, a] of people.entries()) {
       seen.add(a.activity);
       assert(simulation.clear(a.x, a.z), r.name + " obstacle");
       for (const e of a.events)
         assert.notEqual(e.nodes, null, r.name + " unreachable destination");
-      for (let j = 0; j < a.i; j++) {
+      for (let j = 0; j < index; j++) {
         const b = people[j];
         assert(
           (a.x - b.x) ** 2 + (a.z - b.z) ** 2 >= 0.74 ** 2,
@@ -181,7 +183,14 @@ for (const r of Object.values(venues)) {
   }
   for (const activity of ["dance", "walk", "talk", "rest"])
     assert(seen.has(activity));
-  assert.equal(seen.has("bar"), !!(r.hall || r.forest));
+  assert(counts.size > 1);
+  assert(seen.has("bar"));
   assert.equal(seen.has("wc"), !!r.hall);
 }
 console.log("Venue routines, routes and crowd spacing passed.");
+const shade = acoustics.obstruction;
+assert.equal(shade(venues.pulse, 5.6, 3.42, 3, 0, 1.67, 12), 0);
+assert(shade(venues.pulse, 5.6, 3.42, 3, 8.26, 1.67, 9) > 0.4);
+assert(shade(venues.market, 5.6, 3.42, 3, 3.7, 1.67, 29) > 0.4);
+assert.equal(shade(venues.market, 5.6, 3.42, 3, 3.7, 3, 29), 0);
+console.log("Direct ray shelf height, pillar shadow and clear floor passed.");

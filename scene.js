@@ -63,7 +63,7 @@ function material(r) {
     vertexShader: `
 
  #ifdef USE_INSTANCING
- attribute vec4 action;
+ attribute vec4 action; attribute vec2 mood;
  uniform float clock;
  #endif
  attribute vec4 paint;
@@ -111,12 +111,24 @@ function material(r) {
    point.z+=weight*(cos(groove)*.094*drive);
    if(motion.z!=0.){
      float lift=smoothstep(.05,.87,sin(t*1.1+phase*2.+motion.z))*drive;
-     float angle=motion.z*(.16+lift*2.22+hit*.48+high*.38);
+     float angle=motion.z*mix(.16+lift*2.22+hit*.48+high*.38,2.88,mood.x);
      vec2 local=position.xy-vec2(pivot,motion.y-.19);
      point.xy+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*local-local;
      // Lift hands forward to keep elbows inside each dancer's space.
      point.x+=sin(angle)*local.y*.53;
      point.z+=local.y*(.52*stepSide+.75*abs(sin(angle)));
+   }
+ }
+ if(motion.x>0.){
+   if(mood.y>.5&&motion.z==1.){
+    vec2 arm=position.yz-vec2(1.46,0.);
+    point=position;
+    point.yz+=mat2(.36,.93,-.93,.36)*arm-arm;
+   }
+   if(motion.z==2.)point=mood.y>.5?position:vec3(0.);
+   if(motion.z!=2.){
+    point.y+=mood.x*.075;
+
    }
  }
  point=(instanceMatrix*vec4(point,1.)).xyz;
@@ -643,7 +655,7 @@ function venue(r) {
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
   if (r.forest) {
     bloom();
-  } else if (!r.hall)
+  } else if (!r.hall && !r.market)
     for (let j = -13; j <= 13; j++) {
       let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
       box(
@@ -678,8 +690,6 @@ function venue(r) {
       const z = sz + (i * d) / 9;
       box(s * (w / 2 - 0.24), h / 2, z, 0.49, h, 0.5, steel);
       box(s * (w / 2 - 0.53), h * 0.41, z, 0.08, h * 0.64, 0.22, theme[1], 1);
-      if (id === "club" && i % 3 === 1)
-        box(s * w * 0.385, h / 2, z, 0.5, h, 0.5);
     }
   }
   for (let i = 0; i < (r.forest ? 1 : 6); i++) {
@@ -713,47 +723,109 @@ function venue(r) {
     }
   }
 }
-const shirts = [0x342057, 0x222141, 0x82324f, 0x245066, 0x24172d];
+const shirts = [0x7244bd, 0x292340, 0xe44978, 0x17a7ad, 0xb7dc4a, 0xe6dcec];
+const hair = [0x1b1524, 0x65392c, 0xc45c35, 0xf6c783, 0xb595ff, 0x4561c4];
+const skin = [0x804d40, 0xb76c4c, 0xe19a64, 0xffc694, 0xf4af97, 0x56352e];
+const looks = [
+  "01200",
+  "14021",
+  "23333",
+  "30145",
+  "45504",
+  "52052",
+  "12314",
+  "32421",
+  "24105",
+  "51030",
+  "33543",
+  "40252",
+  "10022",
+  "05434",
+  "31151",
+  "23213",
+  "43125",
+  "54304",
+];
+function silhouette(code) {
+  const [s, h, t, c, style] = Array.from(code, Number),
+    dye = hair[t],
+    col = shirts[c];
+  const y = 1.65;
+  add(new T.IcosahedronGeometry(0.143), 0, y, 0, skin[s]);
+  add(new T.IcosahedronGeometry(0.153), 0, y + 0.061, 0.024, dye);
+  if (h === 1 || h === 4)
+    box(0, 1.58, 0.1, 0.325, h === 4 ? 0.54 : 0.27, 0.15, dye);
+  if (h === 2)
+    add(new T.CylinderGeometry(0.076, 0.04, 0.39, 6), 0, 1.55, 0.18, dye);
+  if (h === 5 || h === 3)
+    for (const side of sides)
+      add(
+        new T.IcosahedronGeometry(h === 3 ? 0.145 : 0.084),
+        side * 0.12,
+        h === 3 ? 1.69 : 1.8,
+        0.05,
+        dye,
+      );
+  if (h === 3) add(new T.IcosahedronGeometry(0.184), 0, 1.75, 0, dye);
+  for (const side of sides)
+    box(0.052 * side, 1.652, -0.126, 0.034, 0.025, 0.02, black);
+  const wide = style === 2;
+  add(
+    new T.CylinderGeometry(
+      wide ? 0.25 : 0.214,
+      style === 4 ? 0.115 : wide ? 0.2 : 0.15,
+      0.555,
+      7,
+    ),
+    0,
+    1.229,
+    0,
+    col,
+  );
+  if (style === 1)
+    add(new T.CylinderGeometry(0.14, 0.258, 0.36, 7), 0, 0.985, 0, col);
+  if (style === 5) box(0, 1.26, -0.161, 0.11, 0.44, 0.038, ivory);
+  if (style === 4) box(0, 1.01, 0, 0.254, 0.067, 0.25, skin[s]);
+  box(0, 1.413, -0.192, 0.077, 0.037, 0.02, style === 2 ? pink : cyan);
+  return style === 3 ? skin[s] : col;
+}
 function person(i) {
-  const x = 0,
-    y = 1.65,
-    z = 0;
   add(
     new T.CircleGeometry(0.36, 8).rotateX(-Math.PI / 2).scale(0.77, 1, 1.4),
-    x,
+    0,
     0.008,
-    z,
+    0,
     0x21172c,
   );
-  dancer = [1, y, 0];
-  const col = shirts[i % 5];
-  add(new T.IcosahedronGeometry(0.137), x, y, z, 0x71434c);
-  add(
-    new T.IcosahedronGeometry(0.142),
-    x,
-    y + 0.054,
-    z + 0.01,
-    i % 3 ? black : 0x492b41,
-  );
-
-  add(new T.CylinderGeometry(0.217, 0.146, 0.56, 6), x, y - 0.414, z, col);
-  for (let side of sides) {
+  dancer = [1, 1.65, 0];
+  const col = silhouette(looks[i]);
+  for (const side of sides) {
     dancer[2] = 0;
-    box(x + side * 0.093, (y - 0.66) / 2, z, 0.149, y - 0.66, 0.17, black);
+    box(side * 0.093, 0.495, 0, 0.149, 0.99, 0.17, black);
     dancer[2] = side;
-    box(x + side * 0.241, y - 0.464, z, 0.091, 0.549, 0.117, col);
+    box(side * 0.241, 1.186, 0, 0.091, 0.549, 0.117, col);
   }
+  dancer[2] = 2;
+  add(
+    new T.CylinderGeometry(0.065, 0.05, 0.17, 7),
+    0.26,
+    1.3,
+    -0.52,
+    liquids[1 + (i % 3)],
+    1,
+  );
   dancer = null;
 }
 // One instanced draw per shirt colour, including the contact shadows.
 let updateCrowd = () => {};
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function buildCrowd(r, count, paint) {
+  const service = staff(r);
   const world = crowd(r, count),
     batches = [];
   const model = new T.Object3D();
-  for (let i = 0; i < shirts.length; i++) {
-    const group = world.people.filter((p) => p.i % shirts.length === i);
+  for (let i = 0; i < looks.length; i++) {
+    const group = world.people.filter((p) => p.i % looks.length === i);
     if (!group.length) continue;
     pieces = [];
     person(i);
@@ -763,26 +835,33 @@ function buildCrowd(r, count, paint) {
       4,
     );
     geom.setAttribute("action", action);
+    const mood = new T.InstancedBufferAttribute(
+      new Float32Array(group.length * 2),
+      2,
+    );
+    geom.setAttribute("mood", mood);
     const mesh = new T.InstancedMesh(geom, paint, group.length);
     mesh.frustumCulled = false;
     scene.add(mesh);
-    batches.push({ mesh, group, action });
+    batches.push({ mesh, group, action, mood });
   }
   let last = -Infinity;
   updateCrowd = () => {
-    if (!batches.length) return;
     const time = window.lxTime?.() ?? performance.now() / 1000;
     if (time - last < 1 / 45 && time >= last) return;
     const snap = time < last || time - last > 0.5;
     const ease = snap ? 1 : 1 - Math.exp(-12 * (time - last));
+    const deltaTime = Math.min(0.45, Math.max(0, time - last));
     last = time;
     const blockers = [
-      camera.position,
+      window.localPose?.() ?? camera.position,
       ...Array.from(avatars.values(), (a) => a.p),
     ];
-    world.update(still.matches ? 0 : time, blockers);
+    const attending = world.update(still.matches ? 0 : time, blockers);
+    service(time, attending, blockers, deltaTime);
+    dirty = true;
     paint.uniforms.clock.value = still.matches ? 0 : time;
-    for (const { mesh, group, action } of batches) {
+    for (const { mesh, group, action, mood } of batches) {
       group.forEach((p, j) => {
         const pose = (p.pose ??= {
           x: p.x,
@@ -814,13 +893,43 @@ function buildCrowd(r, count, paint) {
           pose.dance,
           pose.chat,
         );
-        model.position.set(pose.x, 0, pose.z);
+        const age = time - window.dropTime - random(p.i + 38) * 0.43;
+        const reacts =
+          !still.matches &&
+          p.activity === "dance" &&
+          random(p.i + Math.floor(window.dropTime || 0)) < 0.2;
+        mood.setXY(
+          j,
+          reacts && age > 0 && age < 1.6 ? Math.sin((age * Math.PI) / 1.6) : 0,
+          p.drink,
+        );
+        const cameraDist = Math.hypot(
+          camera.position.x - pose.x,
+          camera.position.z - pose.z,
+        );
+        const behind =
+          follow &&
+          cameraDist < 2.8 &&
+          Math.abs(
+            (pose.x - camera.position.x) * Math.cos(camera.rotation.y) -
+              (pose.z - camera.position.z) * Math.sin(camera.rotation.y),
+          ) < 0.48;
+        model.position.set(
+          pose.x,
+          p.sitting || p.activity === "away" || cameraDist < 0.5 || behind
+            ? -100
+            : 0,
+          pose.z,
+        );
         model.rotation.y = pose.yaw;
         model.scale.set(1, 0.9 + random(p.i + 5) * 0.2, 1);
         model.updateMatrix();
         mesh.setMatrixAt(j, model.matrix);
       });
-      action.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
+      mood.needsUpdate =
+        action.needsUpdate =
+        mesh.instanceMatrix.needsUpdate =
+          true;
     }
     dirty = true;
   };
@@ -859,11 +968,30 @@ window.build = (r, mode, count) => {
       o.material?.dispose();
     });
   scene = new T.Scene();
+  camera.clear();
+  scene.add(camera);
+  handCup = new T.Mesh(
+    new T.CylinderGeometry(0.063, 0.046, 0.16, 7),
+    new T.MeshBasicMaterial(),
+  );
+  const rim = new T.Mesh(
+    new T.TorusGeometry(0.062, 0.005, 5, 8),
+    new T.MeshBasicMaterial({ color: ivory }),
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.08;
+  handCup.add(rim);
+  handCup.visible = false;
+  camera.add(handCup);
   wash.w = 0;
   rig = r.id === "club" ? clubRig(scene, wash, gels, effects, r.forest) : null;
   pieces = [];
   beams = [];
-  theme = r.forest ? [0x392952, 0x24ffcf, 0xff448e] : themes[r.id];
+  theme = r.market
+    ? [0x282543, 0x35feda, 0xff5084]
+    : r.forest
+      ? [0x392952, 0x24ffcf, 0xff448e]
+      : themes[r.id];
   scene.background = new T.Color(theme[0]);
   const { w, d, h, id } = r;
   if (r.forest) forest(scene, r, rhythm, wash, gels);
@@ -878,6 +1006,35 @@ window.build = (r, mode, count) => {
         for (let z of [-0.1, d + 0.1]) box(0, h / 2, z, w, h, 0.18, 0x291e3c);
       }
     }
+  }
+  for (const [a, b] of r.columns) box(a, h / 2, b, 0.5, h, 0.5);
+  window.roomSeats = r.chairs;
+  if (r.market) nightmart(r);
+  else if (!r.hall && !r.forest) {
+    for (const s of sides) {
+      box(s * 0.58, 1.34, 26.94, 1.13, 2.68, 0.09, steel);
+      box(s * 0.13, 1.25, 26.86, 0.04, 0.45, 0.05, ivory);
+    }
+    sign("EXIT", 0, 2.95, 26.8, 1.8, Math.PI, "#70ffbf");
+    box(-6.9, 0.55, 22.75, 0.8, 1.1, 5.5, 0x492459);
+    box(-6.95, 1.12, 22.75, 1, 0.09, 5.6, steel);
+    box(-6.46, 0.92, 22.75, 0.04, 0.06, 5.5, cyan, 1);
+    sign("PULSE  /  BAR", -8.76, 2.7, 22.75, 3, Math.PI / 2);
+    for (let j = 0; j < 23; j++)
+      box(
+        -8.64,
+        1.42,
+        20.3 + j * 0.22,
+        0.12,
+        0.43,
+        0.117,
+        j % 2 ? pink : cyan,
+        1,
+      );
+    box(-8.65, 1.18, 22.75, 0.64, 0.08, 5.3, steel);
+    box(7.7, 0.25, 23, 1.22, 0.5, 6, 0x752c5e);
+    box(8.35, 0.61, 23, 0.32, 1.22, 6, 0x752c5e);
+    box(8.15, 1.21, 23, 0.06, 0.034, 6, pink, 1);
   }
   if (r.arches) arches(r);
   else if (r.hall) relay(r);
@@ -922,11 +1079,75 @@ function resize() {
   camera.updateProjectionMatrix();
   if (pose) window.look(...pose);
 }
+let follow = false,
+  localAvatar,
+  handCup;
 window.look = (x, y, z, yaw, pitch) => {
   pose = [x, y, z, yaw, pitch];
+  follow = false;
   camera.position.set(x, y, z);
+  if (window.thirdPerson && !window.rackView && window.social?.seat >= 0) {
+    const chair = window.roomSeats[window.social.seat];
+    follow = true;
+    const angle = chair.yaw + 0.32 * Math.sin(yaw - chair.yaw);
+    camera.position.set(
+      x + 2 * Math.sin(angle),
+      y + 0.51,
+      z - 2 * Math.cos(angle),
+    );
+    yaw = angle + Math.PI;
+    pitch = -0.46;
+  } else if (window.thirdPerson && !window.rackView) {
+    let length = 0;
+    for (let d = 0.1; d <= 3.35; d += 0.1) {
+      if (!window.cameraSpace(x - d * Math.sin(yaw), z + d * Math.cos(yaw)))
+        break;
+      length = d;
+    }
+    if (length > 0.68) {
+      follow = true;
+      camera.position.set(
+        x - length * Math.sin(yaw),
+        y + 0.32 + length * 0.16,
+        z + length * Math.cos(yaw),
+      );
+      pitch = Math.max(
+        -1.15,
+        Math.min(0.5, pitch - Math.atan2(0.82 + length * 0.16, length)),
+      );
+    }
+  }
   camera.rotation.set(pitch, -yaw, 0, "YXZ");
   dirty = true;
+};
+let vibration = 0;
+window.cameraFX = (pressure, time) => {
+  const held = window.social;
+  const visible = !follow && !window.rackView && !!held.drink;
+  if (handCup.visible !== visible) dirty = true;
+  handCup.visible = visible;
+  if (visible) {
+    const age = time - held.sip;
+    const sip =
+      held.sip && age >= 0 && age < 1 && !still.matches
+        ? Math.sin(age * Math.PI)
+        : 0;
+    const half = Math.tan((camera.fov * Math.PI) / 360) * 0.55;
+    handCup.material.color.setHex(liquids[held.drink]);
+    handCup.position.set(
+      half * camera.aspect * (0.55 - 0.5 * sip),
+      half * (-0.71 + 0.21 * sip),
+      -0.55 + 0.29 * sip,
+    );
+    handCup.rotation.x = 0.09 + 0.91 * sip;
+    dirty = true;
+  }
+  const next = pressure * 0.009 * Math.sin(time * 109);
+  if (next || vibration) {
+    camera.rotation.z = next;
+    dirty = true;
+  }
+  vibration = next;
 };
 window.resizeBooth = resize;
 new ResizeObserver(resize).observe(canvas);
@@ -937,8 +1158,7 @@ const avatars = new Map();
 function avatar(p, role) {
   const body = new T.Group();
   scene.add(body);
-  const seed = [...p.id].reduce((n, c) => n + c.charCodeAt(0), 0);
-  const col = shirts[seed % shirts.length];
+  const code = p.outfit || looks[0];
   const cloth = material({ w: 18, d: 27 });
   function part(geometry, x, y, z, color) {
     const keep = pieces;
@@ -950,15 +1170,20 @@ function avatar(p, role) {
     body.add(m);
     return m;
   }
-  part(new T.IcosahedronGeometry(0.137), 0, 1.64, 0, 0x71434c);
-  part(
-    new T.IcosahedronGeometry(0.142),
-    0,
-    1.694,
-    0.01,
-    seed % 3 ? black : 0x492b41,
+  const keep = pieces;
+  pieces = [];
+  const col = silhouette(code);
+  body.add(new T.Mesh(mergeGeometries(pieces), cloth));
+  pieces = keep;
+  const cup = part(
+    new T.CylinderGeometry(0.07, 0.05, 0.18, 7),
+    0.24,
+    1.24,
+    -0.5,
+    ivory,
   );
-  part(new T.CylinderGeometry(0.217, 0.146, 0.56, 6), 0, 1.226, 0, col);
+  cup.visible = false;
+  const shins = [];
   const arms = [],
     legs = [];
   for (const side of sides) {
@@ -973,14 +1198,26 @@ function avatar(p, role) {
     );
     legs.push(
       part(
-        new T.BoxGeometry(0.149, 0.98, 0.17).translate(0, -0.49, 0),
+        new T.BoxGeometry(0.149, 0.49, 0.17).translate(0, -0.245, 0),
         side * 0.093,
         0.98,
         0,
         black,
       ),
     );
+    const shin = part(
+      new T.BoxGeometry(0.149, 0.49, 0.17).translate(0, -0.245, 0),
+      0,
+      -0.49,
+      0,
+      black,
+    );
+    legs.at(-1).add(shin);
+    shins.push(shin);
   }
+  const actor = { body, arms, legs, shins, cup, role, p };
+  body.position.set(p.x, 0, p.z);
+  if (!p.name) return actor;
   const tag = document.createElement("canvas");
   tag.width = 384;
   tag.height = 64;
@@ -1011,8 +1248,7 @@ function avatar(p, role) {
     icon.scale.setScalar(0.68);
     body.add(icon);
   }
-  body.position.set(p.x, 0, p.z);
-  return { body, arms, legs, role, p };
+  return actor;
 }
 function discard(a) {
   a.body.removeFromParent();
@@ -1036,6 +1272,7 @@ window.syncPeople = (list, dj, op) => {
       !a ||
       a.role !== role ||
       a.p.name !== p.name ||
+      a.p.outfit !== p.outfit ||
       a.p.reaction !== p.reaction ||
       a.body.parent !== scene
     ) {
@@ -1055,7 +1292,22 @@ window.updateGuests = (dt, hit, energy) => {
     animateHardware(equipment, dt);
     dirty = true;
   }
-  for (const { body, arms, legs, p } of avatars.values()) {
+  if (follow && window.localPose) {
+    const p = { ...window.localPose(), name: "" };
+    if (
+      !localAvatar ||
+      localAvatar.p.outfit !== p.outfit ||
+      localAvatar.body.parent !== scene
+    ) {
+      if (localAvatar) discard(localAvatar);
+      localAvatar = avatar(p, "");
+    }
+    localAvatar.p = p;
+  } else if (localAvatar) localAvatar.body.visible = false;
+  const cast = [...avatars.values()];
+  if (follow && localAvatar) cast.push(localAvatar);
+  for (const actor of cast) {
+    const { body, arms, legs, p } = actor;
     body.visible =
       !(window.rackView && (p.booth || p.watching)) &&
       Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > 0.52;
@@ -1066,7 +1318,9 @@ window.updateGuests = (dt, hit, energy) => {
     );
     body.position.x += ease * (p.x - body.position.x);
     body.position.z += ease * (p.z - body.position.z);
-    const angle = -p.yaw - body.rotation.y;
+    const angle =
+      -(p.seat >= 0 ? (window.roomSeats[p.seat]?.yaw ?? p.yaw) : p.yaw) -
+      body.rotation.y;
     body.rotation.y += ease * Math.atan2(Math.sin(angle), Math.cos(angle));
     const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const swing = motion ? Math.sin(stride * 6) : 0;
@@ -1105,6 +1359,312 @@ window.updateGuests = (dt, hit, energy) => {
       for (let j = 0; j < 2; j++)
         arms[j].rotation.z =
           (j ? 1 : -1) * (p.reaction === "❤️" ? 3.42 : 2.6 + swing * 0.28);
+    if (p.seat >= 0) seatPose(actor);
+    else for (const shin of actor.shins) shin.rotation.x = 0;
+    carry(actor, p.drink, window.lxTime() - p.sip);
     dirty = true;
   }
 };
+function seatPose(a) {
+  a.body.position.y = -0.46;
+  for (let i = 0; i < 2; i++) {
+    a.legs[i].rotation.x = Math.PI / 2;
+    a.shins[i].rotation.x = -Math.PI / 2;
+    a.arms[i].rotation.x = 0.65;
+  }
+}
+const liquids = [0, 0x64eefa, 0xffb335, 0xff5884];
+function carry(a, drink, age) {
+  const { cup, arms } = a;
+  cup.visible = !!drink;
+  if (!drink) return;
+  const sip =
+    age >= 0 && age < 1 && !still.matches ? Math.sin(age * Math.PI) : 0;
+  arms[1].rotation.set(1.2 + 0.65 * sip, 0, 0.08);
+  cup.position.set(0.26 - sip * 0.14, 1.3 + 0.34 * sip, -0.53 + 0.27 * sip);
+  cup.rotation.x = sip * 0.8;
+  if (a.color !== drink) {
+    a.color = drink;
+    const paint = cup.geometry.attributes.paint,
+      c = rgb(liquids[drink]);
+    for (let i = 0; i < paint.count; i++) paint.setXYZW(i, c.x, c.y, c.z, 1);
+    paint.needsUpdate = true;
+  }
+}
+window.previewLook = (outfit) => {
+  const preview = new T.Scene(),
+    lens = new T.OrthographicCamera(
+      -1.08 * camera.aspect,
+      1.08 * camera.aspect,
+      1.08,
+      -1.08,
+      0.1,
+      10,
+    );
+  const actor = avatar({ x: 0, z: 0, outfit }, "");
+  preview.add(actor.body);
+  actor.body.rotation.y = Math.PI - 0.32;
+  actor.arms[0].rotation.z = -0.16;
+  actor.arms[1].rotation.z = 0.16;
+  actor.body.traverse((o) => {
+    if (o.material) o.material.uniforms.wash.value = new T.Vector4();
+  });
+  preview.background = new T.Color(0x30264b);
+  lens.position.set(0, 0.96, 4);
+  renderer.render(preview, lens);
+  const out = document.getElementById("portrait"),
+    w = (canvas.height * out.width) / out.height;
+  out
+    .getContext("2d")
+    .drawImage(
+      canvas,
+      (canvas.width - w) / 2,
+      0,
+      w,
+      canvas.height,
+      0,
+      0,
+      out.width,
+      out.height,
+    );
+  discard(actor);
+  dirty = true;
+};
+
+// Assign a section of the rail to each bartender so the large bar can
+// serve several people at once. Visitors take priority over ambient orders.
+function staff(r) {
+  const crew = [];
+  for (const bar of r.bars) {
+    const n = Math.ceil((bar.to - bar.from) / 5);
+    for (let i = 0; i < n; i++) {
+      const width = (bar.to - bar.from) / n,
+        center = bar.from + (i + 0.5) * width;
+      const a = avatar(
+        { x: bar.staff, z: center, outfit: ["32115", "15035", "00215"][i % 3] },
+        "",
+      );
+      const apron = new T.Mesh(
+        new T.BoxGeometry(0.31, 0.43, 0.032),
+        new T.MeshBasicMaterial({ color: 0x31304c }),
+      );
+      apron.position.set(0, 1.14, -0.181);
+      a.body.add(apron);
+      const pin = new T.Mesh(
+        new T.BoxGeometry(0.104, 0.047, 0.03),
+        new T.MeshBasicMaterial({ color: 0x72ffde }),
+      );
+      pin.position.set(0.085, 1.32, -0.21);
+      a.body.add(pin);
+      a.body.rotation.y = (bar.side * Math.PI) / 2;
+      crew.push({ a, bar, center, width, i, n });
+    }
+  }
+  const [ex, ez] = r.exit;
+  const guard = avatar(
+    { x: ex + (r.arches ? 1.4 : -1.6), z: ez - 0.65, outfit: "20342" },
+    "",
+  );
+  const crewBadge = new T.Mesh(
+    new T.BoxGeometry(0.27, 0.064, 0.03),
+    new T.MeshBasicMaterial({ color: 0xbaff57 }),
+  );
+  crewBadge.position.set(0, 1.31, -0.202);
+  guard.body.add(crewBadge);
+  const seated = new Map();
+  return (now, people, players, dt) => {
+    const clock = still.matches ? 0 : now;
+    guard.body.rotation.y =
+      (r.arches ? -Math.PI / 2 : 0) + 0.38 * Math.sin(clock * 0.53);
+    guard.arms[0].rotation.x = 0.38 + 0.2 * Math.sin(clock * 0.92);
+    guard.arms[1].rotation.x =
+      0.65 + 0.64 * Math.max(0, Math.sin(clock * 0.47));
+    const taken = new Set(players.map((p) => p.seat));
+    const occupied = (window.npcSeats = new Set());
+    const visitors = players.filter((p) => p.order > 0 && now - p.order < 3.2);
+    for (const p of people) {
+      p.sitting = false;
+      if (p.activity === "bar" && p.serviceAge < 3)
+        visitors.push({
+          ...p,
+          serving: 1 + (p.i % 3),
+          order: now - p.serviceAge,
+        });
+      if (
+        p.activity !== "rest" ||
+        p.chair < 0 ||
+        p.chair === Math.floor(r.chairs.length / 2) ||
+        taken.has(p.chair) ||
+        occupied.has(p.chair)
+      )
+        continue;
+      const seat = r.chairs[p.chair];
+      if (Math.hypot(p.x - seat.frontX, p.z - seat.frontZ) > 1.1) continue;
+      occupied.add(p.chair);
+      p.sitting = true;
+      let actor = seated.get(p.chair);
+      if (!actor) {
+        actor = avatar(
+          { x: seat.x, z: seat.z, outfit: looks[p.i % looks.length] },
+          "",
+        );
+        seated.set(p.chair, actor);
+      }
+      seatPose(actor);
+      actor.body.rotation.y = -seat.yaw + 0.1 * Math.sin(clock + p.i);
+      actor.body.rotation.x = -0.09 + 0.04 * Math.sin(clock * 1.7 + p.i);
+    }
+    for (const [id, a] of seated)
+      if (!occupied.has(id)) {
+        discard(a);
+        seated.delete(id);
+      }
+    for (const { a, bar: b, center, width, i, n } of crew) {
+      const order = visitors.find(
+        (p) =>
+          Math.abs(p.x - b.counter) < 2 &&
+          p.z >= center - width / 2 - (i ? 0 : 0.65) &&
+          p.z < center + width / 2 + (i === n - 1 ? 0.65 : 0),
+      );
+      const age = order ? now - order.order : 0;
+      const target = order
+        ? T.MathUtils.clamp(
+            order.z,
+            center - width / 2 + 0.28,
+            center + width / 2 - 0.28,
+          )
+        : center + 0.42 * Math.sin(clock * 0.46 + i);
+      const diff = target - a.body.position.z;
+      a.body.position.z += T.MathUtils.clamp(diff, -dt * 1.7, dt * 1.7);
+      for (let j = 0; j < 2; j++) {
+        a.legs[j].rotation.x =
+          Math.min(1, Math.abs(diff) * 5) *
+          Math.sin(clock * 8 + j * Math.PI) *
+          0.38;
+        a.arms[j].rotation.x = 0.8 + 0.23 * Math.sin(clock * 3 + j * 2);
+      }
+      carry(a, order && age > 1 ? order.serving || 1 : 0, 2);
+      if (order && age > 1) {
+        const hand = T.MathUtils.smoothstep(age, 1.4, 2.7);
+        // Lean towards the customer, then slide the cup along the countertop.
+        a.body.rotation.order = "YXZ";
+        a.body.rotation.x = -0.2 * hand;
+        a.cup.rotation.x = -a.body.rotation.x;
+        a.cup.position
+          .set(0.2, 1.3, -0.52 - hand * (Math.abs(b.staff - b.counter) - 0.46))
+          .applyAxisAngle(new T.Vector3(1, 0, 0), -a.body.rotation.x);
+        a.arms[1].rotation.x = 1.3 + 0.39 * hand;
+      } else a.body.rotation.x = 0;
+    }
+  };
+}
+
+// A cleared centre bay surrounded by retail shelving and cold cases.
+function nightmart(r) {
+  const mint = 0x44ffd6,
+    lemon = 0xffd534,
+    red = 0xef354f,
+    navy = 0x192138;
+  const palette = [red, lemon, 0x49c7fa, 0xb562de, 0xff8630, 0x62da81, ivory];
+  const board = (text, x, y, z, w, ang = 0) =>
+    sign(text, x, y, z, w, ang, "#ffe244");
+  box(0, 3.8, 0.26, 16, 1.42, 0.25, red);
+  board("N I G H T M A R T", 0, 3.85, 0.405, 8);
+  box(0, 1.56, 2.81, 3.28, 0.6, 0.05, red);
+  board("EXPRESS  /  DJ", 0, 1.56, 2.85, 2.6);
+  for (const side of sides) {
+    for (let n = 0; n < 6; n++) {
+      const z = 5.9 + n * 1.82;
+      box(side * 12.44, 1.25, z, 1.07, 2.5, 1.8, navy);
+      box(side * 11.88, 1.3, z, 0.05, 1.97, 1.68, 0x4c8799);
+      for (let j = 0; j < 4; j++)
+        box(side * 11.84, 0.32 + j * 0.58, z, 0.08, 0.04, 1.69, mint, 1);
+      box(side * 11.82, 1.27, z + 0.62, 0.07, 0.5, 0.055, ivory);
+    }
+    for (let n = 0; n < 7; n++)
+      box(
+        side * (1.9 + n * 1.43),
+        5.31,
+        18,
+        0.095,
+        0.082,
+        33,
+        n % 2 ? mint : ivory,
+        1,
+      );
+    box(side * 7, 0.49, 32.5, 2, 0.98, 3, red);
+    box(side * 7, 1, 32.5, 2.04, 0.08, 3.06, black);
+    box(side * 7, 1.23, 31.5, 0.76, 0.45, 0.32, steel);
+    box(side * 7, 2.05, 31.5, 0.055, 2, 0.055, navy);
+    board(
+      side < 0 ? "01 • OPEN" : "02 • OPEN",
+      side * 7,
+      3,
+      31.5,
+      2.3,
+      Math.PI,
+    );
+    for (let n = 0; n < 8; n++)
+      box(side * (2.45 + n * 0.58), 1.52, 35.8, 0.52, 3, 0.12, 0x33536a);
+    box(side * 0.95, 1.43, 35.83, 1.85, 2.86, 0.13, 0x29707b);
+  }
+  board("AUTOMATIC DOORS", 0, 3.28, 35.72, 3.84, Math.PI);
+  const names = [
+    "FROZEN",
+    "SODA",
+    "FRUIT",
+    "SNACKS",
+    "CEREAL",
+    "PASTA",
+    "COFFEE",
+  ];
+  r.shelves.forEach(([x, start, end], i) => {
+    const length = end - start,
+      z = (start + end) / 2;
+    box(x, 1.03, z, 0.96, 2.06, length, navy);
+    for (let row = 0; row < 5; row++) {
+      const y = 0.16 + row * 0.416;
+      box(x, y, z, 1.25, 0.065, length, ivory);
+      for (let n = 0; n < 22; n++) {
+        const a = start + ((n + 0.5) * length) / 22;
+        const shade =
+          palette[(i + row * 3 + Math.floor(n / 3)) % palette.length];
+        box(
+          x,
+          y + 0.19,
+          a,
+          1.13,
+          0.3 + 0.04 * Math.sin(n * i),
+          length / 22 - 0.028,
+          shade,
+        );
+        box(x, y + 0.22, a, 1.14, 0.056, length / 22 - 0.085, ivory);
+      }
+    }
+    for (const s of sides) {
+      const front = z + (s * length) / 2;
+      box(x, 1.13, front, 1.25, 2.26, 0.072, red);
+      box(x, 1.98, front + s * 0.05, 1.25, 0.23, 0.04, lemon, 1);
+      board(
+        "0" + (i + 1),
+        x,
+        1.35,
+        front + s * 0.08,
+        1.02,
+        s === 1 ? 0 : Math.PI,
+      );
+      board(names[i], x, 2.89, front, 2.1, s === 1 ? 0 : Math.PI);
+      for (const off of [-0.64, 0.64])
+        box(x + off, 4.14, front, 0.018, 2.48, 0.018, steel);
+    }
+  });
+  box(-10.31, 0.54, 24.5, 0.62, 1.08, 9, red);
+  box(-10.3, 1.1, 24.5, 0.79, 0.08, 9, lemon, 1);
+  board("FRESH  /  JUICE", -12.5, 2.55, 24.5, 4, Math.PI / 2);
+  for (let i = 0; i < 32; i++)
+    box(-12.2, 1.23, 20.5 + i * 0.25, 0.41, 0.38, 0.215, palette[i % 7]);
+  box(10.76, 0.25, 24.5, 1.28, 0.5, 9, 0x9262a5);
+  box(11.45, 0.65, 24.5, 0.22, 1.3, 9, red);
+  board("BREAK TIME", 11.4, 2.5, 24.5, 3, -Math.PI / 2);
+  for (const x of [-6.4, 6.4]) box(x, 0.012, 11, 0.12, 0.02, 11, lemon, 1);
+}

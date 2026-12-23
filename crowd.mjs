@@ -15,14 +15,6 @@ function navigation(r) {
   const min = r.arches ? -36 : -r.w / 2,
     max = r.arches ? 21 : r.w / 2;
   const obstacles = [...(r.walls || []), ...(r.furniture || [])];
-  // The three pairs of pillars on the main floor are decorative in the player map.
-  if (!r.forest)
-    for (const side of [-1, 1])
-      for (const i of [1, 4, 7]) {
-        const x = side * r.w * 0.385,
-          z = r.sz + (i * (r.hall || r.d)) / 9;
-        obstacles.push([x - 0.25, x + 0.25, z - 0.25, z + 0.25]);
-      }
   const width = (max - min) * 2 + 1;
   const cells = new Array(width * (2 * r.d + 1));
   function clear(x, z) {
@@ -120,51 +112,61 @@ function destination(r, kind, n, side) {
     return r.arches
       ? point(11.5 + 1.3 * (n % 7), 23.5)
       : point(-8 + 1.65 * (n % 4), 36.8, Math.PI);
+  if (kind === "away") return point(...r.exit, Math.PI);
   if (kind === "bar") {
-    if (r.arches)
-      return n % 3 === 0
-        ? point(-33.25, 32.5 + (n % 8), half)
-        : point(5.25, 31 + (n % 13), -half);
-    if (r.forest) return point(10, 13.5 + (n % 6), -half);
-    return point(-4.9, 22.5 + (n % 6), half);
+    const b = r.bars[n % r.bars.length];
+    return point(
+      b.counter - b.side * (r.market ? 0.55 : 0.84),
+      b.from + ((n % 101) / 100) * (b.to - b.from),
+      -b.side * half,
+    );
   }
   if (kind === "rest") {
-    if (r.forest) return point(-3, 26 + (n % 3), half);
-    if (r.arches) return point(-6.25, 34 + (n % 9), -half);
-    return point(n % 2 ? 7.9 : -7.9, 7 + (n % 12), n % 2 ? half : -half);
+    const index = n % r.chairs.length,
+      s = r.chairs[index];
+    return { ...point(s.frontX, s.frontZ, -s.yaw), chair: index };
   }
-  const spots = r.arches
+  const spots = r.market
     ? [
-        [-30, 34],
-        [-31, 41],
-        [1, 48],
-        [3, 40],
-        [-5, 31],
-        [-2, 36],
+        [-5, 18],
+        [5, 18],
+        [2, 31],
+        [-2, 32],
+        [10, 10],
+        [-10, 9],
       ]
-    : r.forest
+    : r.arches
       ? [
-          [6, 26],
-          [-9, 24],
-          [8, 19],
-          [-5, 32],
-          [3, 29],
+          [-30, 34],
+          [-31, 41],
+          [1, 48],
+          [3, 40],
+          [-5, 31],
+          [-2, 36],
         ]
-      : r.hall
+      : r.forest
         ? [
-            [5, 23],
-            [-2, 26],
-            [4, 32],
-            [1, 37],
-            [-2, 23],
+            [6, 26],
+            [-9, 24],
+            [8, 19],
+            [-5, 32],
+            [3, 29],
           ]
-        : [
-            [-6, 25],
-            [5, 25],
-            [0, 24],
-            [-6, 19],
-            [6, 14],
-          ];
+        : r.hall
+          ? [
+              [5, 23],
+              [-2, 26],
+              [4, 32],
+              [1, 37],
+              [-2, 23],
+            ]
+          : [
+              [-3, 25],
+              [4, 25],
+              [0, 24],
+              [-6, 19],
+              [6, 14],
+            ];
   const [x, z] = spots[n % spots.length];
   return point(x + side * 0.72, z, side * half);
 }
@@ -172,7 +174,7 @@ function destination(r, kind, n, side) {
 export function crowd(r, density) {
   const nav = navigation(r),
     people = [];
-  const depth = r.hall || (r.forest ? 21 : r.d),
+  const depth = r.market ? 18 : r.hall || (r.forest ? 21 : 20),
     span = r.forest ? 7.6 : 8;
   const homes = [];
   for (let row = 0; 6 + row * 1.25 < depth - 1; row++) {
@@ -209,23 +211,32 @@ export function crowd(r, density) {
     const events = [];
     for (let slot = 0; slot < 6; slot++) {
       const kind =
-        slot % 3 === 0
-          ? "talk"
-          : slot === 2 && r.hall
-            ? "wc"
-            : slot % 3 === 1 && (r.hall || r.forest)
-              ? "bar"
-              : "rest";
+        slot === 5 && i % 4 !== 0
+          ? "away"
+          : slot % 3 === 0
+            ? "talk"
+            : slot === 2 && r.hall
+              ? "wc"
+              : slot % 3 === 1
+                ? "bar"
+                : "rest";
       const seed = pair * 71 + slot * 439 + (kind === "talk" ? 0 : i * 13);
       const start =
         (slot * period) / 6 + (kind === "talk" ? side * 2 : rand(seed) * 300);
       const stay =
-        kind === "talk"
-          ? 150 + rand(seed + 4) * 230
-          : kind === "wc"
-            ? 65 + rand(seed + 4) * 75
-            : 45 + rand(seed + 4) * 100;
-      events.push({ kind, start, stay, seed });
+        kind === "away"
+          ? 330 + rand(seed + 1) * 110
+          : kind === "talk"
+            ? 150 + rand(seed + 4) * 230
+            : kind === "wc"
+              ? 65 + rand(seed + 4) * 75
+              : 45 + rand(seed + 4) * 100;
+      events.push({
+        kind,
+        start: kind === "away" ? (slot * period) / 6 + rand(seed) * 75 : start,
+        stay,
+        seed,
+      });
     }
     // Some trips are already underway when the room opens.
     const offset =
@@ -239,7 +250,9 @@ export function crowd(r, density) {
               ? events[1].start + 12
               : pair === 3
                 ? events[2].start + 25
-                : rand(pair + 8000) * period;
+                : pair === 4 && r.hall
+                  ? events[5].start + 45
+                  : rand(pair + 8000) * period;
     people.push({
       home,
       i,
@@ -254,7 +267,13 @@ export function crowd(r, density) {
   function sample(p, time) {
     const t = (time + p.offset + p.period) % p.period;
     const e = p.events.find((e) => t >= e.start && t < e.start + e.stay + 180);
-    Object.assign(p, p.home, { activity: "dance", walk: 0 });
+    Object.assign(p, p.home, {
+      activity: "dance",
+      walk: 0,
+      drink: 0,
+      chair: -1,
+      serviceAge: Infinity,
+    });
     if (!e) return;
     const cycle = Math.floor((time + p.offset) / p.period);
     if (e.cycle !== cycle) {
@@ -271,9 +290,13 @@ export function crowd(r, density) {
     const length = e.nodes.at(-1).d,
       elapsed = t - e.start,
       travel = length / p.speed;
+    if (e.kind === "bar" && elapsed > travel + 3) p.drink = 1 + (p.i % 3);
     if (elapsed >= travel * 2 + e.stay) return;
     if (elapsed >= travel && elapsed < travel + e.stay) {
-      Object.assign(p, e.goal, { activity: e.kind });
+      Object.assign(p, e.goal, {
+        activity: e.kind,
+        serviceAge: elapsed - travel,
+      });
       return;
     }
     const back = elapsed > travel,
@@ -350,7 +373,7 @@ export function crowd(r, density) {
     else if (nav.clear(a.x, a.z + z)) a.z += z;
   }
   function separate(blockers) {
-    const sorted = people.concat(blockers);
+    const sorted = people.filter((p) => p.activity !== "away").concat(blockers);
     for (let pass = 0; pass < 6; pass++) {
       sorted.sort((a, b) => a.x - b.x);
       let moved = false;
@@ -389,7 +412,7 @@ export function crowd(r, density) {
         p.px = p.x;
         p.pz = p.z;
         sample(p, time);
-        if (dt >= 0 && dt < 0.5) {
+        if (dt >= 0 && dt < 0.5 && p.activity !== "away") {
           const ease = Math.min(
             1 - Math.exp(-dt * 12),
             (dt * 2.45) / Math.max(0.001, Math.hypot(p.px - p.x, p.pz - p.z)),
@@ -415,9 +438,10 @@ export function crowd(r, density) {
         } else p.px = p.pz = NaN;
       }
       separate(blockers);
-      for (const p of people) if (p.activity !== "walk") settle(p);
+      for (const p of people)
+        if (p.activity !== "walk" && p.activity !== "away") settle(p);
       for (const p of people) if (p.activity === "walk") settle(p);
-      return people;
+      return people.filter((p) => p.activity !== "away");
     },
   };
 }

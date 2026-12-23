@@ -108,6 +108,38 @@ function fillPaths(state, channel, path) {
     }
   }
 }
+// Project each obstruction onto just the direct ray. Feather both lateral
+// edges and shelf tops, leaving diffraction, room returns and subs audible.
+function obstruction(r, sx, sy, sz, x, y, z) {
+  const dx = x - sx,
+    dz = z - sz,
+    len2 = dx * dx + dz * dz;
+  if (len2 < 0.01) return 0;
+  let shade = 0;
+  function screen(a, b, radius, height, strength) {
+    const u = ((a - sx) * dx + (b - sz) * dz) / len2;
+    if (u <= 0 || u >= 1) return;
+    const lateral = Math.hypot(sx + u * dx - a, sz + u * dz - b);
+    const fraction =
+      clip((radius + 0.23 - lateral) / 0.46, 0, 1) *
+      clip((height + 0.2 - sy - u * (y - sy)) / 0.4, 0, 1);
+    shade = Math.max(
+      shade,
+      strength * fraction * fraction * (3 - 2 * fraction),
+    );
+  }
+  if (r.forest) {
+    for (const [a, b] of r.trees) screen(a, b, 0.24, 7, 0.28);
+  } else {
+    for (const [a, b] of r.columns || []) screen(a, b, 0.29, r.h, 0.43);
+  }
+  for (const [a, f, t] of r.shelves || []) {
+    // Closest point on the rack to this ray. Shelf height is below the PA.
+    const b = clip(Math.abs(dx) > 0.001 ? sz + (dz * (a - sx)) / dx : z, f, t);
+    screen(a, b, 0.59, 2.1, 0.55);
+  }
+  return shade;
+}
 function calculate(state, hrir, fills = false) {
   const { r, x, y, z, yaw, pitch, span, sy, sz, people, mode, blend, profile } =
     state;
@@ -238,7 +270,9 @@ function calculate(state, hrir, fills = false) {
       }
       if (bar === 1) continue;
     }
-    path(sx, sy, sz, 1 - bar, 1, 0);
+    const shade =
+      state.occlusion === false ? 0 : obstruction(r, sx, sy, sz, x, y, z);
+    path(sx, sy, sz, (1 - bar) * (1 - 0.13 * shade), 1 - shade, 0);
     if (r.forest) {
       // Soft ground reflection plus weak scattered returns from the nearest
       // tree line. Each path includes travel from the PA to the trunk.

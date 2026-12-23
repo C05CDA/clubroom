@@ -360,3 +360,67 @@ body:has(#angles:not([hidden])) #actions {
     top: 144px;
   }
 }
+#nearby {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+#nearby button,
+#perspective[aria-pressed="true"] {
+  color: var(--mint);
+  background: #121228ee;
+  border-color: var(--mint);
+}
+#toast {
+  bottom: 94px;
+}
+#wardrobe,
+#drinks {
+  width: min(440px, 93vw);
+  border-top: 3px solid var(--mint);
+}
+#wardrobe small,
+#drinks small {
+  color: var(--mint);
+  letter-spacing: 0.18em;
+}
+#portrait {
+  float: left;
+  width: 38%;
+  margin: 0 12px 8px 0;
+  image-rendering: pixelated;
+  border: 1px solid #62568d;
+}
+#options label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+  gap: 5px;
+  font: 12px monospace;
+}
+#options select {
+  width: 60%;
+  min-width: 0;
+}
+#savedLook {
+  clear: both;
+  font: 12px monospace;
+}
+#drinkList {
+  display: grid;
+  gap: 8px;
+}
+#drinkList button {
+  text-align: left;
+  border-left: 5px solid var(--swatch);
+  height: 44px;
+}
+#occlusion,
+#pressure {
+  width: auto;
+}

@@ -27,7 +27,13 @@
     <div id="angles" hidden aria-label="Booth camera"></div>
     <div id="actions">
       <button id="dance" aria-pressed="false">Dance ♫</button
-      ><button id="moves">Moves +</button><output id="toast"></output>
+      ><button id="moves">Moves +</button
+      ><button id="perspective" title="Camera (V)">View · V</button>
+      <div id="nearby">
+        <button id="useSpot" hidden></button
+        ><button id="drinkCup" hidden></button>
+      </div>
+      <output id="toast"></output>
     </div>
     <main>
       <button hidden id="stopCamera">● Stop tracking</button>
@@ -369,8 +375,22 @@
           <option value="relay">02 / Relay</option>
           <option value="arches">03 / Arches</option>
           <option value="glade">04 / Afterglow • Forest</option>
+          <option value="market">05 / Nightmart • Supermarket</option>
         </select></label
       >
+      <button id="closet">Edit character</button>
+      <label
+        ><input id="occlusion" type="checkbox" checked /> Sound shading behind
+        obstacles</label
+      >
+      <label
+        ><input id="pressure" type="checkbox" checked /> Bass vibration near
+        subs</label
+      >
+      <p>
+        V switches camera. E orders at a bar or takes a seat. G takes a sip.
+        Walk to stand up.
+      </p>
       <p id="guide">
         Host controls the venue. Walk up the lit stairs on either side of the DJ
         and drag to look down. In Arches, head through either rear exit to reach
@@ -508,5 +528,22 @@
     <script src="mixer.js"></script>
     <script src="party.js"></script>
     <script src="game.js"></script>
+    <dialog id="wardrobe">
+      <form method="dialog"><button style="float: right">Done ×</button></form>
+      <small>BACKSTAGE / 01</small>
+      <h2>Your look</h2>
+      <canvas id="portrait" width="160" height="196"></canvas>
+      <div id="options"></div>
+      <button id="shuffleLook">Randomize</button>
+      <p id="savedLook"></p>
+    </dialog>
+    <dialog id="drinks">
+      <form method="dialog"><button style="float: right">Close ×</button></form>
+      <small>ON THE HOUSE</small>
+      <h2>Bar menu</h2>
+      <p>Choose a drink and stay by the counter for the handoff.</p>
+      <div id="drinkList"></div>
+    </dialog>
+    <script src="social.js"></script>
   </body>
 </html>

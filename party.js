@@ -94,9 +94,11 @@
         ? (v.x < 0 ? -1 : 1) * clamp(Math.abs(v.x), 0.85, 3.8)
         : window.venueKey === "arches"
           ? clamp(v.x, -35.5, 20.5)
-          : window.venueKey === "glade"
-            ? clamp(v.x, -18.4, 18.4)
-            : clamp(v.x, -8.28, 8.28),
+          : window.venueKey === "market"
+            ? clamp(v.x, -11.96, 11.96)
+            : window.venueKey === "glade"
+              ? clamp(v.x, -18.4, 18.4)
+              : clamp(v.x, -8.28, 8.28),
       z: watching
         ? 1.12
         : id === hostId && v.booth
@@ -106,12 +108,27 @@
               0.7,
               window.venueKey === "arches"
                 ? 52.92
-                : ["relay", "glade"].includes(window.venueKey)
-                  ? 39.2
-                  : 26.46,
+                : window.venueKey === "market"
+                  ? 35.4
+                  : ["relay", "glade"].includes(window.venueKey)
+                    ? 39.2
+                    : 26.46,
             ),
       booth: id === hostId && !!v.booth,
       yaw: clamp(v.yaw, -Math.PI, Math.PI),
+      outfit: /^([0-5]){5}$/.test(String(v.outfit))
+        ? String(v.outfit)
+        : "00000",
+      seat:
+        Number.isInteger(v.seat) &&
+        r.chairs[v.seat] &&
+        Math.hypot(v.x - r.chairs[v.seat].x, v.z - r.chairs[v.seat].z) < 0.5
+          ? v.seat
+          : -1,
+      drink: [1, 2, 3].includes(v.drink) ? v.drink : 0,
+      order: Number.isFinite(v.order) ? v.order : 0,
+      serving: [1, 2, 3].includes(v.serving) ? v.serving : 0,
+      sip: Number.isFinite(v.sip) ? v.sip : 0,
       dance: !!v.dance,
       style: styles.includes(v.style) ? v.style : styles[0],
       reaction: reactions.includes(v.reaction) ? v.reaction : "",
@@ -119,6 +136,7 @@
   }
   function self() {
     return {
+      ...window.social,
       id: me,
       watching: !!window.watching,
       x: window.watching ? 1.2 : x,
@@ -131,6 +149,7 @@
       name,
     };
   }
+  window.localPose = self;
   function renderRoster() {
     $("list").replaceChildren();
     for (const p of players) {
@@ -160,6 +179,7 @@
   };
   $("leave").onclick = () => location.assign(location.pathname + "?solo");
   $("dance").onclick = () => {
+    window.standUp?.();
     dancing = !dancing;
     if (!reaction) $("toast").textContent = "";
     $("dance").setAttribute("aria-pressed", dancing);
@@ -184,6 +204,13 @@
         (v, i) => players[i]?.id !== v.id || players[i]?.name !== v.name,
       );
     players = next;
+    window.others = players.filter((p) => p.id !== me);
+    // Resolve simultaneous claims in host roster order. An older roster
+    // without our seat claim is still in flight immediately after sitting.
+    if (window.social?.seat >= 0) {
+      const owner = players.find((p) => p.seat === window.social.seat);
+      if (owner && owner.id !== me) window.standUp();
+    }
     $("roster").textContent = "Floor · " + players.length;
     if (changed && $("players").open) renderRoster();
     window.syncPeople(
@@ -235,6 +262,7 @@
     const onAir = !!source && (window.audibleMix?.() ?? true);
 
     const packet = {
+      reactionTime: window.dropTime,
       equipment: window.mixerState?.(),
       venue: window.venueKey,
       players,
@@ -368,6 +396,8 @@
         .filter(Boolean),
     );
     $("name").textContent = validName(packet.title) || "DJ stream";
+    if (Number.isFinite(packet.reactionTime))
+      window.dropTime = packet.reactionTime;
     remotePlaying = !!packet.playing;
     window.liveMusic = !!incoming && remotePlaying;
     status(
