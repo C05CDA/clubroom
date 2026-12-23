@@ -1,5 +1,4 @@
-// The DJ owns the roster. A guest may send only their pose and, if assigned,
-// lighting selections. Audio is tapped before the DJ's local spatial renderer.
+// The host owns the roster, deck transport and role assignments. Audio is tapped before the DJ's local spatial renderer.
 (() => {
   const hostId = location.hash.slice(1);
   const joining = /^club-[a-f0-9]{32}$/.test(hostId);
@@ -110,7 +109,7 @@
                 ? 52.92
                 : window.venueKey === "market"
                   ? 35.4
-                  : ["relay", "glade"].includes(window.venueKey)
+                  : ["relay", "glade", "tunnel"].includes(window.venueKey)
                     ? 39.2
                     : 26.46,
             ),
@@ -150,6 +149,27 @@
     };
   }
   window.localPose = self;
+  const owners = { A: me, B: me };
+  const mask = (id) => ["A", "B"].filter((k) => owners[k] === id).join("");
+  const mixerOwner = () => (owners.A === owners.B ? owners.A : me);
+  function grant(id, keys) {
+    for (const k of keys) {
+      owners[k] = id;
+      window.resetTransfer?.(k);
+    }
+    window.setDeckRights?.(mask(me), mixerOwner() === me);
+    renderRoster();
+    tick();
+  }
+  window.sendDJ = async (command) => {
+    if (!joining || !upstream?.open) throw Error();
+    const link = upstream;
+    for (let i = 0; link.dataChannel?.bufferedAmount > 24000; i++) {
+      if (i > 400 || !link.open) throw Error();
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    link.send({ command });
+  };
   function renderRoster() {
     $("list").replaceChildren();
     for (const p of players) {
@@ -157,7 +177,8 @@
       row.textContent =
         p.name +
         (p.id === me ? " (you)" : "") +
-        (p.id === (joining ? hostId : me) ? " • DJ" : "") +
+        (p.id === (joining ? hostId : me) ? " • Host" : "") +
+        (mask(p.id) ? " • DJ " + mask(p.id) : "") +
         (operator === p.id ? " • Lights" : "");
       if (!joining && operator !== p.id) {
         const btn = document.createElement("button");
@@ -170,6 +191,15 @@
         };
         row.append(btn);
       }
+      if (!joining)
+        for (const keys of ["A", "B", "AB"]) {
+          if ([...keys].every((k) => owners[k] === p.id)) continue;
+          const btn = document.createElement("button");
+          btn.textContent =
+            (p.id === me ? "Take " : "Give ") + (keys === "AB" ? "DJ" : keys);
+          btn.onclick = () => grant(p.id, keys);
+          row.append(btn);
+        }
       $("list").append(row);
     }
   }
@@ -214,7 +244,9 @@
     $("roster").textContent = "Floor · " + players.length;
     if (changed && $("players").open) renderRoster();
     window.syncPeople(
-      players.filter((p) => p.id !== me),
+      players
+        .filter((p) => p.id !== me)
+        .map((p) => ({ ...p, assigned: mask(p.id) })),
       joining ? hostId : me,
       operator,
     );
@@ -262,6 +294,7 @@
     const onAir = !!source && (window.audibleMix?.() ?? true);
 
     const packet = {
+      owners,
       reactionTime: window.dropTime,
       equipment: window.mixerState?.(),
       venue: window.venueKey,
@@ -273,7 +306,12 @@
       title: onAir ? $("name").textContent.slice(0, 72) : "DJ stream",
       crowd: people,
     };
-    for (const { link } of links.values()) send(link, packet);
+    const snapshot =
+      owners.A !== me || owners.B !== me ? window.boothSnapshot?.() : null;
+    for (const { link } of links.values()) {
+      if (mask(link.peer)) send(link, { ...packet, boothState: snapshot });
+      else send(link, packet);
+    }
   }
   let failed = false;
   function fail(reason) {
@@ -331,6 +369,17 @@
         send(link, { echo: v.probe, host: seconds() });
         return;
       }
+      if (v?.command) {
+        const allowed = (id) =>
+          links.get(link.peer) === entry &&
+          (id === "cross" || id === "middle"
+            ? mixerOwner() === link.peer
+            : owners[id[0]] === link.peer);
+        window.applyDJ?.(link.peer, v.command, allowed, (text) =>
+          send(link, { djNote: text }),
+        );
+        return;
+      }
       const p = pose(link.peer, v?.pose);
       if (!p) return;
       p.name = entry.alias ??= p.name;
@@ -347,6 +396,7 @@
     function remove() {
       if (links.get(link.peer) !== entry) return;
       links.delete(link.peer);
+      if (mask(link.peer)) grant(me, mask(link.peer));
       entry.call?.close();
       if (operator === link.peer) {
         operator = me;
@@ -363,6 +413,10 @@
   }
   function receive(packet) {
     if (!packet) return;
+    if (typeof packet.djNote === "string") {
+      $("mixNote").textContent = packet.djNote.slice(0, 100);
+      return;
+    }
     if (Number.isFinite(packet.echo) && Number.isFinite(packet.host)) {
       const now = seconds(),
         rt = now - packet.echo;
@@ -383,6 +437,17 @@
     const handoff = operator !== packet.operator;
     window.switchClub?.(packet.venue);
     window.receiveMixer?.(packet.equipment);
+    if (packet.owners) {
+      const changed =
+        owners.A !== packet.owners.A || owners.B !== packet.owners.B;
+      owners.A = packet.owners.A;
+      owners.B = packet.owners.B;
+      if (changed) {
+        window.setDeckRights?.(mask(me), mixerOwner() === me);
+        if ($("players").open) renderRoster();
+      }
+      if (mask(me)) window.receiveBooth?.(packet.boothState);
+    }
     if (operator !== packet.operator) {
       operator = packet.operator;
       permissions();

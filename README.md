@@ -12,7 +12,7 @@
 
 ## Explore
 
-Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay, Arches, Afterglow and Nightmart without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
+Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay, Arches, Afterglow, Nightmart and Tunnel without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
 
 Relay is an original simulation. Its directional sound follows the openings between rooms, with frequency-dependent attenuation and a longer local decay in the tiled washroom. These parameters are estimates. Every listener renders their own position from the same stereo mix.
 
@@ -22,6 +22,10 @@ Relay is an original simulation. Its directional sound follows the openings betw
 - Approach a counter and press **E** or tap **Order**. Choose a complimentary drink and stay nearby until the bartender serves it. Use **G** to sip. Each cup has four sips.
 - Press **E** near an available bench or sofa to sit. Press **E** again or start walking to stand. Outfits, drinks and seating are shared with guests.
 - The menu lets you turn off bass-driven camera vibration or direct sound shading independently. The latter estimates high-frequency loss per main speaker behind pillars, trees and stocked shelves. The original reflected sound and doorway routes stay active.
+
+### Tunnel
+
+Select **06 / Tunnel** for a rave beneath a railway viaduct. The last arch opens onto a fenced yard with a mobile bar and flight cases. Choose **Rail yard** in the position menu to look up at passing trains. The vault has a longer estimated decay, with reflections fading toward the yard and no rear-wall reflection.
 
 ### Nightmart
 
@@ -61,9 +65,24 @@ Open **DJ booth** to face the crowd. Guests see your avatar behind the decks. Yo
 - **Set** stores the current cue point. **Cue** pauses and returns to it. Click a waveform to seek. **Match** matches the other deck's estimated tempo within ±20%. It changes pitch and does not phase-lock the beats. Nudge by 25 ms using the minus and plus buttons. Check alignment by ear.
 - Use channel EQ and level, then move the equal-power crossfader to bring the track in. Double-click a channel slider to reset it. Output controls your local volume. Guest volume, headphone correction and spatial processing stay local.
 
+### Performance controls
+
+- The stacked RGB display uses red for low frequencies, green for mids and blue for highs. Both decks share the same horizontal time scale. Zoom changes the time window. The two track overviews remain seekable.
+- **Hot 1–8** stores a position on first press and plays from it on subsequent presses. Use **DEL** then a pad, or Shift-click, to clear. Cues stay with the loaded deck until replacement.
+- **Loop** selects a grid-aligned region from ¼ to 32 beats. Tap the active length to exit. Seek or recall a cue to leave the loop.
+- **FX** switches echo, reverb, flanger, low-pass or high-pass on the next selected grid division. Use the beat button to cycle timings and Mix to set intensity. Echo delay and flanger rate follow tempo. Tap the effect again to release.
+
+### B2B and DJ handovers
+
+Open **Floor** as host and choose **Give A**, **Give B** or **Give DJ** beside a guest. When the decks are split, the host operates the crossfader. A single DJ with both decks also gets the crossfader. Guests open the DJ booth to use their assigned controls. The host can take back either deck. Disconnecting guests return their controls automatically.
+
+The original host stays online and runs both decks throughout. Ownership changes keep the same playback nodes and audio stream. Guest DJs hear the room stream with network latency. Private Phones monitoring is host-only. A guest can load a paused deck by confirming a direct transfer of the selected audio file to the host (48 MiB maximum). Only send files you have permission to share. Other listeners receive the mixed stream.
+
 ### MIDI Learn
 
-In a desktop Web MIDI browser (Chrome or Edge), connect a controller and open MIDI Learn. Choose a target, press Learn, grant permission and move one hardware control. Repeat for each target. Absolute CC and 14-bit pitch bend map to faders and knobs. Note-on messages map to buttons. Mappings persist in this browser until unmapped or site data is cleared. Use Connect MIDI if permission is needed again. No SysEx, proprietary HID, scratch wheels, LED feedback or model-specific profiles are provided. A controller needs to expose compatible MIDI messages to the browser. Physical hardware compatibility has not been verified.
+In a desktop Web MIDI browser (Chrome or Edge), connect a controller and open MIDI Learn. Choose a target, press Learn, grant permission and move one hardware control. Repeat for each target. Absolute CC and 14-bit pitch bend map to faders and knobs. Note-on messages map to buttons. Mappings persist in this browser until unmapped or site data is cleared. Use Connect MIDI if permission is needed again. SysEx, proprietary HID, scratch wheels and LED feedback are unsupported. A controller needs to expose compatible MIDI messages to the browser. Physical hardware compatibility has not been verified.
+
+**Add DDJ-400 / FLX4 preset** fills unused bindings only. Select **Connect MIDI** to activate the input. This experimental input preset covers transport, headphone cue, sync, channel faders, tempo, EQ, crossfader and hot cue / beat loop pads in standard MIDI mode. It uses the coarse 7-bit messages for dual-byte controls. Message numbers were checked against the public [DDJ-400](https://github.com/mixxxdj/mixxx/blob/main/res/controllers/Pioneer-DDJ-400.midi.xml) and [DDJ-FLX4](https://github.com/mixxxdj/mixxx/blob/main/res/controllers/Pioneer-DDJ-FLX4.midi.xml) mappings.
 
 ### Lighting desk
 

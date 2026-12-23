@@ -275,6 +275,7 @@ function spatialize(span, sy, sz, y, distance) {
       ambience *
       (1 - blend) *
       (r.forest ? Math.min(1, 10 / distance) : 1) *
+      (r.tunnel ? 1 - 0.84 * ramp((z - 21) / 8) : 1) *
       (1 - 0.93 * yard) *
       r.reflect *
       (1 - 0.45 * people) *

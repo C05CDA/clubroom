@@ -301,14 +301,17 @@ function calculate(state, hrir, fills = false) {
       [sx, -sy, sz, 3],
       [sx, 2 * r.h - sy, sz, 4],
     ];
-    const crowd = (1 - people * 0.53) * (1 - bar);
+    // The railway vault opens onto the yard. No rear-wall image.
+    const vault = r.tunnel ? clip((28 - z) / 7, 0, 1) : 1;
+    const crowd = (1 - people * 0.53) * (1 - bar) * vault;
     for (let i = 0; i < 6; i++) {
+      if (r.tunnel && i === 3) continue;
       const [a, b, c, k] = mirrors[i];
       const [amp, hf] = surfaces[k];
       path(a, b, c, amp * crowd, hf, 1);
       // Second order images across perpendicular surfaces.
       for (let j = i + 1; j < 6; j++) {
-        if (i >> 1 === j >> 1) continue;
+        if ((r.tunnel && j === 3) || i >> 1 === j >> 1) continue;
         const [u, v, w, t] = mirrors[j];
         const [amp2, hf2] = surfaces[t];
         path(

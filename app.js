@@ -328,11 +328,47 @@ clubs.market = {
     ["Chill zone", 9.34, 25],
   ],
 };
+clubs.tunnel = {
+  ...r,
+  name: "Tunnel",
+  tunnel: true,
+  d: 40,
+  h: 8.6,
+  rt: 1.88,
+  reflect: 0.69,
+  low: 6,
+  walls: [],
+  furniture: [
+    [-9, -6.7, 26, 32],
+    [6.76, 8.35, 26.25, 32],
+    ...[-1, 1].flatMap((s) =>
+      Array.from({ length: 6 }, (_, i) => [
+        s * 8.25 - 0.3,
+        s * 8.25 + 0.3,
+        i * 4 + 1.55,
+        i * 4 + 2.29,
+      ]),
+    ),
+    [-9, -1.3, 38.42, 39.14],
+    [1.3, 9, 38.42, 39.14],
+  ],
+  bars: [bar(-6.7, -8.16, 26.55, 31.45)],
+  chairs: sofa(7.4, 31.26, -Math.PI / 2, 4, 1.42),
+  exit: [0, 39.25],
+  seats: [
+    ["Underpass", 0, 13],
+    ["Front row", 0, 5.9],
+    ["Night bar", -5.5, 29],
+    ["Rail yard", 0, 36],
+    ["Flight cases", 6, 29],
+  ],
+};
+for (const seat of clubs.tunnel.chairs) seat.frontX = 6;
 // Shared geometry for collision, rendering, acoustics and navigation.
 // Keep the back row clear where it would intersect the sofas or counters.
 for (const club of Object.values(clubs)) {
   club.columns = [];
-  if (club.forest) continue;
+  if (club.forest || club.tunnel) continue;
   for (const side of [-1, 1])
     for (const i of club.hall ? [1, 4, 7] : [1, 4]) {
       const a = side * club.w * 0.385,
@@ -387,6 +423,8 @@ function area() {
   if (inBooth || z <= 3) return "DJ booth";
   if (r === clubs.pulse && z > 19 && Math.abs(x) > 4)
     return x < 0 ? "Bar" : "Sofas";
+  if (r.tunnel)
+    return z < 24 ? "Underpass" : x < -4 ? "Night bar" : "Rail yard";
   if (r.market)
     return z > 30
       ? "Checkout"
@@ -532,6 +570,7 @@ function choose(n, instant = false) {
   if (
     instant ||
     r.market ||
+    r.tunnel ||
     r.forest ||
     z < 5 ||
     r.hall ||
@@ -541,15 +580,18 @@ function choose(n, instant = false) {
     z = b;
   } else destination = [a, b];
   pitch = r.forest && seat === 0 ? 0.12 : 0;
-  yaw = r.market
-    ? [0, 0, -Math.PI / 2, 0, 0, Math.PI / 2][seat]
-    : r.forest
-      ? [0, 0, Math.PI / 2, -Math.PI / 2, 0.84, 0][seat]
-      : r.arches
-        ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
-        : r.hall && seat === 2
-          ? -Math.PI / 2
-          : 0;
+  yaw = r.tunnel
+    ? [0, 0, -Math.PI / 2, 0, Math.PI / 2][seat]
+    : r.market
+      ? [0, 0, -Math.PI / 2, 0, 0, Math.PI / 2][seat]
+      : r.forest
+        ? [0, 0, Math.PI / 2, -Math.PI / 2, 0.84, 0][seat]
+        : r.arches
+          ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
+          : r.hall && seat === 2
+            ? -Math.PI / 2
+            : 0;
+  if (r.tunnel && seat === 3) pitch = 0.52;
   update();
 }
 function select() {
@@ -897,12 +939,22 @@ function prepareShow(deck) {
   const levels = new Float32Array(Math.ceil(clip.duration * 100));
   const l = clip.getChannelData(0),
     r = clip.numberOfChannels === 1 ? l : clip.getChannelData(1);
+  deck.rgb = new Uint8Array(levels.length * 3);
+  deck.bassBand = deck.midBand = 0;
   const stride = clip.sampleRate / 100;
   let i = 0;
   function scan() {
     if (clip !== deck.clip) return;
     const end = Math.min(i + 2000, levels.length);
     for (; i < end; i++) {
+      analyzeColor(
+        deck,
+        l,
+        r,
+        Math.floor(i * stride),
+        Math.min(l.length, Math.floor((i + 1) * stride)),
+        i,
+      );
       let power = 0;
       for (
         let j = Math.floor(i * stride);

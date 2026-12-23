@@ -194,3 +194,61 @@ assert(shade(venues.pulse, 5.6, 3.42, 3, 8.26, 1.67, 9) > 0.4);
 assert(shade(venues.market, 5.6, 3.42, 3, 3.7, 1.67, 29) > 0.4);
 assert.equal(shade(venues.market, 5.6, 3.42, 3, 3.7, 3, 29), 0);
 console.log("Direct ray shelf height, pillar shadow and clear floor passed.");
+
+// Exercise the same band envelopes and timing paths used by the booth.
+const boothTest = {
+  position: (d) => d.t,
+  note: () => {},
+  ctx: { currentTime: 12.1 },
+  phase: () => 1.25,
+};
+runInNewContext(await readFile("performance.js", "utf8"), boothTest);
+for (const [band, hz] of [70, 850, 9000].entries()) {
+  const d = {
+    clip: { sampleRate: 48000 },
+    rgb: new Uint8Array(300),
+    bassBand: 0,
+    midBand: 0,
+  };
+  const samples = Float32Array.from(
+    { length: 48000 },
+    (_, i) => 0.2 * Math.sin((i * 2 * Math.PI * hz) / 48000),
+  );
+  for (let i = 0; i < 100; i++)
+    boothTest.analyzeColor(d, samples, samples, i * 480, (i + 1) * 480, i);
+  const color = Array.from(d.rgb.slice(-3));
+  assert.equal(color.indexOf(Math.max(...color)), band);
+}
+const track = {
+  t: 5.27,
+  score: { period: 0.5, offset: 0.12 },
+  clip: { duration: 30 },
+  rate: 1,
+  node: {},
+};
+boothTest.loopDeck(track, 4);
+assert(Math.abs(track.node.loopStart - 5.12) < 0.001);
+assert(Math.abs(track.node.loopEnd - 7.12) < 0.001);
+boothTest.loopDeck(track, 4);
+assert.equal(track.node.loopEnd, 30);
+assert.equal(track.loop, null);
+const param = () => ({
+  cancelScheduledValues() {},
+  setTargetAtTime(v, t) {
+    this.v = v;
+    this.t = t;
+  },
+});
+const gain = () => ({ gain: param() });
+track.fx = {
+  sends: Array.from({ length: 5 }, gain),
+  dry: gain(),
+  delay: { delayTime: param() },
+};
+track.amount = 0.5;
+track.division = 0.5;
+boothTest.setEffect(track, 0, true);
+assert.equal(track.fx.delay.delayTime.v, 0.25);
+assert.equal(track.fx.sends[0].gain.t, 12.225);
+assert.equal(track.fx.sends[1].gain.v, 0);
+console.log("RGB frequency bands, loop boundaries and quantized echo passed.");

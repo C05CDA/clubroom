@@ -26,7 +26,7 @@ window.speakerLights = (levels) => {
     }
   }
 };
-let rig;
+let rig, passingTrain;
 const effects = new T.Vector4();
 const wash = new T.Vector4(0, 0, 0, 0);
 const gels = [new T.Color(0x27ecff), new T.Color(0x964aff)];
@@ -655,7 +655,7 @@ function venue(r) {
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
   if (r.forest) {
     bloom();
-  } else if (!r.hall && !r.market)
+  } else if (!r.hall && !r.market && !r.tunnel)
     for (let j = -13; j <= 13; j++) {
       let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
       box(
@@ -686,13 +686,13 @@ function venue(r) {
         steel,
       );
     array(s * span, sy, sz, scale, large ? 7 : 5);
-    for (let i = 0; i < 9 && !outside && !r.forest; i++) {
+    for (let i = 0; i < 9 && !outside && !r.forest && !r.tunnel; i++) {
       const z = sz + (i * d) / 9;
       box(s * (w / 2 - 0.24), h / 2, z, 0.49, h, 0.5, steel);
       box(s * (w / 2 - 0.53), h * 0.41, z, 0.08, h * 0.64, 0.22, theme[1], 1);
     }
   }
-  for (let i = 0; i < (r.forest ? 1 : 6); i++) {
+  for (let i = 0; i < (r.forest || r.tunnel ? 1 : 6); i++) {
     let z = sz + (i * d) / 6;
     box(0, h * 0.86, z, r.forest ? 14 : w, 0.46, 0.39);
     for (let k = -4; k <= 4; k++) {
@@ -987,14 +987,18 @@ window.build = (r, mode, count) => {
   rig = r.id === "club" ? clubRig(scene, wash, gels, effects, r.forest) : null;
   pieces = [];
   beams = [];
-  theme = r.market
-    ? [0x282543, 0x35feda, 0xff5084]
-    : r.forest
-      ? [0x392952, 0x24ffcf, 0xff448e]
-      : themes[r.id];
+  theme = r.tunnel
+    ? [0x13182c, 0xff6226, 0x3650ac]
+    : r.market
+      ? [0x282543, 0x35feda, 0xff5084]
+      : r.forest
+        ? [0x392952, 0x24ffcf, 0xff448e]
+        : themes[r.id];
   scene.background = new T.Color(theme[0]);
   const { w, d, h, id } = r;
-  if (r.forest) forest(scene, r, rhythm, wash, gels);
+  passingTrain = null;
+  if (r.tunnel) underpass(r);
+  else if (r.forest) forest(scene, r, rhythm, wash, gels);
   else {
     box(0, -0.085, d / 2, w, 0.16, d, 0x34304a, 2);
     {
@@ -1010,7 +1014,7 @@ window.build = (r, mode, count) => {
   for (const [a, b] of r.columns) box(a, h / 2, b, 0.5, h, 0.5);
   window.roomSeats = r.chairs;
   if (r.market) nightmart(r);
-  else if (!r.hall && !r.forest) {
+  else if (!r.hall && !r.forest && !r.tunnel) {
     for (const s of sides) {
       box(s * 0.58, 1.34, 26.94, 1.13, 2.68, 0.09, steel);
       box(s * 0.13, 1.25, 26.86, 0.04, 0.45, 0.05, ivory);
@@ -1266,7 +1270,13 @@ window.syncPeople = (list, dj, op) => {
       dirty = true;
     }
   for (const p of list) {
-    const role = p.id === dj ? "DJ" : p.id === op ? "LX" : "";
+    const role = p.assigned
+      ? "DJ " + p.assigned
+      : p.id === op
+        ? "LX"
+        : p.id === dj
+          ? "Host"
+          : "";
     let a = avatars.get(p.id);
     if (
       !a ||
@@ -1287,6 +1297,7 @@ let stride = 0;
 window.updateGuests = (dt, hit, energy) => {
   stride += dt;
   updateCrowd();
+  passingTrain?.(window.lxTime());
   const equipment = camera.position.z < 6 && window.mixerState?.();
   if (equipment && camera.position.z < 6) {
     animateHardware(equipment, dt);
@@ -1667,4 +1678,169 @@ function nightmart(r) {
   box(11.45, 0.65, 24.5, 0.22, 1.3, 9, red);
   board("BREAK TIME", 11.4, 2.5, 24.5, 3, -Math.PI / 2);
   for (const x of [-6.4, 6.4]) box(x, 0.012, 11, 0.12, 0.02, 11, lemon, 1);
+}
+// A concrete railway viaduct with a vaulted road deck and open service yard.
+function underpass(r) {
+  const orange = 0xff6724,
+    rust = 0x613833,
+    slate = 0x414556,
+    concrete = 0x63606b,
+    ice = 0x83ceff;
+  const arch = (radius, z, length, thickness, color, lit = 0) => {
+    for (let i = 0; i < 24; i++) {
+      const a = ((i + 0.5) * Math.PI) / 24;
+      add(
+        new T.BoxGeometry(radius * 0.135, thickness, length).rotateZ(
+          a - Math.PI / 2,
+        ),
+        Math.cos(a) * radius,
+        1.35 + Math.sin(a) * radius,
+        z,
+        color,
+        lit,
+      );
+    }
+  };
+  box(0, -0.085, 20, 18, 0.16, 40, 0x26263b, 2);
+  box(0, 5, -0.15, 19, 10, 0.3, slate);
+  arch(9.34, 12, 24, 0.76, slate);
+  for (let i = 0; i <= 6; i++) {
+    const z = i * 4;
+    arch(8.96, z, 0.54, 0.56, i % 2 ? concrete : 0x454451);
+    arch(8.63, z + 0.08, 0.14, 0.054, i % 3 ? orange : ice, 1);
+  }
+  for (let s of sides) {
+    box(s * 8.98, 1.3, 12, 0.54, 2.6, 24, concrete);
+    box(s * 15, 5, 23.64, 12, 10, 0.8, slate);
+    box(s * 8.2, 1.7, 12, 0.086, 0.086, 24, orange, 1);
+    for (let y of [2.4, 2.65, 2.91])
+      add(
+        new T.CylinderGeometry(0.085, 0.085, 24, 7).rotateX(Math.PI / 2),
+        s * 8.25,
+        y,
+        12,
+        rust,
+      );
+    for (let i = 0; i < 6; i++) {
+      const z = i * 4 + 1.92;
+      box(s * 8.25, 1.55, z, 0.55, 3.1, 0.68, steel);
+      for (let n = 0; n < 6; n++)
+        box(
+          s * 8.25,
+          0.25 + n * 0.23,
+          z,
+          0.59,
+          0.125,
+          0.71,
+          n % 2 ? black : orange,
+        );
+      box(s * 8.05, 3.22, z, 0.23, 0.19, 1.34, ice, 1);
+    }
+    for (let n = 0; n < 18; n++)
+      box(s * 2.35, 0.007, 1 + n * 2.2, 0.085, 0.014, 1.1, 0xc0ad89);
+    for (let n = 0; n < 4; n++) {
+      const z = 25 + n * 4;
+      box(s * 8.83, 1.5, z, 0.15, 3, 0.18, steel);
+      box(s * 8.83, 2.9, z, 0.14, 0.09, 4, steel);
+      for (let k = 0; k < 15; k++)
+        box(s * 8.83, 1.4, z + k * 0.26, 0.034, 2.8, 0.034, slate);
+    }
+    for (let n = 0; n < 8; n++) {
+      const x = s * (10 + random(n + 1) * 9),
+        z = 25 + random(n + 5) * 18;
+      const h = 3 + random(n + 7) * 9;
+      box(x, h / 2, z, 3, h, 3, 0x23233b);
+      for (let k = 0; k < 7; k++)
+        box(
+          x - s * 1.52,
+          1 + random(n * 17 + k) * h * 0.85,
+          z - 0.86 + k * 0.28,
+          0.04,
+          0.32,
+          0.19,
+          k % 3 ? 0xffbe64 : ice,
+          1,
+        );
+    }
+  }
+  box(0, 10.96, 23.6, 43, 1.55, 1.12, steel);
+  for (let i = -16; i <= 16; i++)
+    box(i * 1.25, 11.98, 24, 0.065, 1, 0.065, slate);
+  box(0, 12.42, 24, 43, 0.07, 0.07, slate);
+  for (const x of [-9, 9]) {
+    box(x, 14, 22, 0.17, 6, 0.17, slate);
+    box(x, 16.9, 21, 0.14, 0.14, 4, steel);
+    box(x, 17, 22, 0.1, 0.25, 0.1, 0xff2640, 1);
+  }
+  for (let y of [15.9, 16.55]) box(0, y, 21, 75, 0.045, 0.045, steel);
+  const train = new T.Group();
+  const coach = (x, y, z, w, h, d, color) => {
+    const m = new T.Mesh(
+      new T.BoxGeometry(w, h, d),
+      new T.MeshBasicMaterial({ color }),
+    );
+    m.position.set(x, y, z);
+    train.add(m);
+  };
+  for (let i = 0; i < 4; i++) {
+    const x = i * 10.4;
+    coach(x, 13.4, 21.5, 10, 3.2, 3, 0x555569);
+    coach(x, 12.52, 23.04, 10, 0.37, 0.09, 0xb73228);
+    for (let n = 0; n < 8; n++)
+      coach(
+        x - 4.1 + n * 1.17,
+        13.66,
+        23.04,
+        0.87,
+        0.91,
+        0.08,
+        n % 5 ? 0xffc982 : 0x232133,
+      );
+  }
+  scene.add(train);
+  passingTrain = (time) => {
+    train.position.x = still.matches ? -15 : ((time + 4) % 63) * 8 - 49;
+    train.visible = train.position.x < 38;
+  };
+  sign("R A I L   /   0 6", 0, 5.25, 0.14, 6, 0, "#ff7728");
+  sign("4.2 m", 0, 10.95, 24.2, 2);
+  for (let i = 0; i < 14; i++) {
+    const a = i / 13;
+    add(
+      new T.BoxGeometry(0.37, 2.4 + random(i) * 1.3, 0.15).rotateZ(0.27),
+      -3.54 + a * 7.1,
+      3.16,
+      0.11,
+      i % 2 ? rust : orange,
+      i % 2 ? 0 : 1,
+    );
+  }
+  // Mobile bar, road barriers, flight cases and festoon lighting.
+  box(-7.3, 0.55, 29, 1, 1.1, 6, rust);
+  box(-7.3, 1.13, 29, 1.15, 0.095, 6, black);
+  box(-7.5, 3.1, 29, 2.94, 0.18, 6.45, 0x8b4329);
+  sign("NIGHT SHIFT", -6.08, 2.64, 29, 3.2, Math.PI / 2);
+  for (const z of [26, 32]) box(-6.65, 1.6, z, 0.11, 3.2, 0.11, orange);
+  for (let i = 0; i < 4; i++) {
+    const z = 27 + i * 1.42;
+    box(7.43, 0.245, z, 1.24, 0.49, 1.38, black);
+    box(7.43, 0.46, z, 1.26, 0.058, 1.4, steel);
+    box(7.43, 0.15, z, 1.26, 0.04, 1.4, orange);
+  }
+  for (let i = -3; i <= 3; i++) {
+    if (!i) continue;
+    box(i * 2.5, 0.46, 38.8, 2.32, 0.92, 0.6, concrete);
+    for (let n = -2; n <= 2; n++)
+      box(i * 2.5 + n * 0.41, 0.61, 38.46, 0.22, 0.38, 0.04, orange, 1);
+  }
+  for (let z of [26, 32, 37])
+    for (let n = -11; n <= 11; n++)
+      add(
+        new T.IcosahedronGeometry(0.078),
+        n * 0.8,
+        3.2 + n * n * 0.009,
+        z,
+        n % 2 ? orange : ivory,
+        1,
+      );
 }

@@ -71,6 +71,20 @@
         ><button id="midi">MIDI Learn</button
         ><button id="floor">Return to floor</button>
       </div>
+      <div class="scopeTop">
+        <span id="djRights">A + B</span
+        ><span>LOW <b>●</b> MID <b>●</b> HIGH <b>●</b></span
+        ><label
+          >Zoom
+          <input id="zoomWave" type="range" min="240" max="800" value="340"
+        /></label>
+      </div>
+      <canvas
+        id="stacked"
+        width="1200"
+        height="152"
+        aria-label="Scrolling deck waveforms"
+      ></canvas>
       <div class="decks">
         <div class="deck" id="deckA"></div>
         <div class="centerStrip">
@@ -139,6 +153,15 @@
         adjusts tempo and pitch to the other deck. Use −25 / +25 to nudge the
         track by milliseconds and align beats. Phones replaces your local room
         sound only. Return to floor keeps the mix live.
+      </p>
+      <p>
+        Hot pads save or jump to cues. DEL then a pad clears it. Tap a loop
+        length again to exit. Effects switch on the selected beat division. Red
+        shows lows, green mids and blue highs.
+      </p>
+      <p>
+        Use Floor to share decks. Guest DJs hear the room stream. Loading a
+        guest track sends it to the host after confirmation.
       </p>
       <p>
         Use headphones. Drag to turn, WASD or arrows to walk and Shift to
@@ -376,6 +399,7 @@
           <option value="arches">03 / Arches</option>
           <option value="glade">04 / Afterglow • Forest</option>
           <option value="market">05 / Nightmart • Supermarket</option>
+          <option value="tunnel">06 / Tunnel • Railway rave</option>
         </select></label
       >
       <button id="closet">Edit character</button>
@@ -483,6 +507,11 @@
     <dialog id="players">
       <form method="dialog"><button style="float: right">Close ×</button></form>
       <h2>On the floor</h2>
+      <p>
+        Give A or B for back-to-back sets. Give DJ passes both decks and the
+        crossfader. The host keeps the room open and can reclaim controls at any
+        time.
+      </p>
       <div id="list"></div>
       <button id="leave">Leave party</button>
     </dialog>
@@ -495,6 +524,10 @@
         Connect a USB MIDI controller in a Web MIDI browser. Select a control,
         press Learn, then move a knob or press a pad. Use absolute CC controls,
         pitch bend or note buttons. Mappings save automatically in this browser.
+      </p>
+      <p>
+        <button id="pioneer">Add DDJ-400 / FLX4 preset</button>
+        <small>Free controls only · standard MIDI mode</small>
       </p>
       <select id="targetControl" aria-label="Mixer control"></select
       ><button id="connectMidi" hidden>Connect MIDI</button
@@ -525,7 +558,9 @@
       </div>
     </dialog>
     <script src="desk.js"></script>
+    <script src="performance.js"></script>
     <script src="mixer.js"></script>
+    <script src="collab.js"></script>
     <script src="party.js"></script>
     <script src="game.js"></script>
     <dialog id="wardrobe">

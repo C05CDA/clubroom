@@ -25,7 +25,7 @@ function makeDeck(id) {
   box.innerHTML = `<div class="deckHead"><b>${id}</b><strong id="${id}Name">Empty deck</strong><button id="${id}Load">+ Load</button><input id="${id}File" type="file" accept="audio/*" hidden></div>
  <div class="scopeLine"><canvas width="640" height="62" id="${id}Wave"></canvas><input id="${id}Seek" aria-label="Seek deck ${id}" type="range" max="1000" value="0"></div>
  <div class="spread"><output id="${id}Time"></output><output id="${id}Bpm"></output></div>
- <canvas class="beats" id="${id}Grid" width="640" height="42"></canvas>
+
  <div class="gridKeys">${["÷2", "×2", "Beat here", "Sync"].map((k, i) => `<button id="${id + ["Half", "Double", "Anchor", "Sync"][i]}" data-midi="${id} · ${k}">${k}</button>`).join("")}<output id="${id}Delta"></output></div>
  <div class="deckKeys">${["Play", "Cue", "Set", "Phones", "Match"].map((k) => `<button id="${id + k}" data-midi="${id} · ${k}">${k}</button>`).join("")}</div>
  <div class="channel">${range(id + "Low", "Low", -24, 9, 0)}${range(id + "Mid", "Mid", -24, 9, 0)}${range(id + "High", "High", -24, 9, 0)}${range(id + "Level", "Level", 0, 100, 100)}</div>
@@ -36,6 +36,7 @@ function makeDeck(id) {
   $(id + "Cue").onclick = () => {
     pauseDeck(d);
     d.cueUntil = performance.now() + 300;
+    exitLoop(d);
     d.offset = d.cue;
   };
   $(id + "Set").onclick = () => {
@@ -65,8 +66,10 @@ function makeDeck(id) {
     $(id + key).onclick = () => {
       if (!d.score) return;
       unlock();
+      exitLoop(d);
       if (factor === 1) d.score.offset = position(d);
       else d.score.period = clamp(d.score.period * factor, 0.15, 2);
+      if (d.effect != null) setEffect(d, d.effect, false);
       note(id + " • Beat grid adjusted");
     };
   }
@@ -92,6 +95,7 @@ function makeDeck(id) {
       input.oninput();
     };
   });
+  performancePads(d, box);
   channel(d);
   return d;
 }
@@ -107,6 +111,7 @@ function fill(input) {
   );
 }
 function channel(d) {
+  const previousRate = d.rate;
   for (const k of ["Low", "Mid", "High", "Level", "Tempo"]) {
     fill($(d.id + k));
     const v = +$(d.id + k).value;
@@ -123,6 +128,8 @@ function channel(d) {
       if (d.node) d.node.playbackRate.value = d.rate;
     } else if (d[k]) target(d[k].gain, k === "Level" ? v / 100 : v);
   }
+  if (d.rate !== previousRate && d.effect != null)
+    setEffect(d, d.effect, false);
 }
 function unlock() {
   for (const d of decks) {
@@ -158,6 +165,7 @@ function matchBeat(d, sync) {
   d.slider = +slider.value;
   d.exact = d.rate = rate;
   channel(d);
+  if (d.effect != null) setEffect(d, d.effect, false);
   d.locked = sync;
   $(d.id + "Sync").classList.toggle("lit", sync);
   if (playing) startDeck(d);
@@ -168,28 +176,10 @@ function matchBeat(d, sync) {
   );
 }
 function beatGrid(d) {
-  const g = $(d.id + "Grid").getContext("2d"),
-    ref = decks.find((v) => v !== d);
-  g.clearRect(0, 0, 640, 42);
+  const ref = decks.find((v) => v !== d);
   const out = $(d.id + "Delta");
   out.textContent = "";
   if (!d.score) return;
-  const beat = phase(d);
-  for (let i = Math.floor(beat) - 4; i <= beat + 5; i++) {
-    const px = 320 + (i - beat) * 80;
-    g.fillStyle = i % 4 ? "#637891" : "#fff";
-    g.fillRect(px, 0, i % 4 ? 2 : 4, 42);
-  }
-  g.fillStyle = d.id === "A" ? "#49efd6" : "#fc8bbd";
-  for (let i = 0; i < 640; i += 2) {
-    const level =
-      d.score.levels[
-        Math.round(100 * (position(d) + ((i - 320) * d.score.period) / 80))
-      ] || 0;
-    g.fillRect(i, 42, 2, -Math.min(40, level * 90));
-  }
-  g.fillStyle = "#ffcc73";
-  g.fillRect(319, 0, 4, 42);
   if (ref.score)
     out.textContent =
       Math.round(((difference(d, ref) * d.score.period) / d.rate) * 1000) +
@@ -243,11 +233,9 @@ async function ensureMixer() {
     d.Level = level(1);
     d.fader = level(weight(d));
     d.cueTap = level(0);
-    d.Low.connect(d.Mid)
-      .connect(d.High)
-      .connect(d.Level)
-      .connect(d.fader)
-      .connect(mixBus);
+    d.Low.connect(d.Mid).connect(d.High);
+    createEffects(d);
+    d.Level.connect(d.fader).connect(mixBus);
     d.High.connect(d.cueTap).connect(phones);
     channel(d);
   }
@@ -270,6 +258,8 @@ function monitor(d) {
 function position(d, wrap = true, at = ctx?.currentTime) {
   if (!d.clip) return 0;
   const t = d.offset + (d.node ? Math.max(0, at - d.started) * d.rate : 0);
+  if (d.loop && t >= d.loop.end)
+    return d.loop.start + ((t - d.loop.start) % (d.loop.end - d.loop.start));
   return wrap ? t % d.clip.duration : t;
 }
 function syncTransport() {
@@ -295,6 +285,10 @@ function startDeck(d) {
   d.node = ctx.createBufferSource();
   d.node.buffer = d.clip;
   d.node.loop = true;
+  if (d.loop) {
+    d.node.loopStart = d.loop.start;
+    d.node.loopEnd = d.loop.end;
+  }
   d.node.playbackRate.value = d.rate;
   d.node.connect(d.Low);
   d.started = ctx.currentTime + (d.locked ? 0.008 : 0);
@@ -317,6 +311,7 @@ function seekDeck(d, fraction) {
   unlock();
   const resume = !!d.node;
   pauseDeck(d);
+  exitLoop(d);
   d.offset = fraction * d.clip.duration;
   if (resume) startDeck(d);
 }
@@ -324,6 +319,10 @@ function assign(d, clip, name) {
   pauseDeck(d);
   unlock();
   d.exact = null;
+  d.loop = null;
+  d.hot.fill(null);
+  d.erase = false;
+  setEffect(d, null, false);
   d.clip = clip;
   d.resume = false;
   d.cue = d.offset = 0;
@@ -351,7 +350,7 @@ async function loadDeck(d, input) {
     note("Decoding " + d.id + "…");
     await ensureMixer();
     const clip = await ctx.decodeAudioData(await file.arrayBuffer());
-    if (d.loading !== file) return;
+    if (d.loading !== file || $(d.id + "Load").disabled) return;
     if (clip.numberOfChannels > 2) throw Error();
     assign(d, clip, file.name);
     note("Deck " + d.id + " ready • double-click sliders to reset");
@@ -381,7 +380,10 @@ function draw() {
   // Loop lengths need not contain an integer number of beats. Re-anchor
   // the follower only across a discontinuity, never on every audio frame.
   const follower = decks.find((d) => d.locked);
-  if (follower && decks.every((d) => d.node)) {
+  if (
+    follower &&
+    decks.every((d) => d.node && (!d.loop || d.loop.beats >= 1))
+  ) {
     const ref = decks.find((d) => d !== follower);
     if (Math.abs(difference(follower, ref)) > 0.025) {
       pauseDeck(follower);
@@ -406,6 +408,7 @@ function draw() {
           ? "Analyzing…"
           : "— BPM";
       $(d.id + "Seek").value = p * 1000;
+      paintPads(d);
       beatGrid(d);
       scope($(d.id + "Wave"), d, p);
     }
@@ -422,7 +425,8 @@ function booth(show) {
   if (show) window.standUp?.();
   if (show && !inBooth) returnSpot = { x, z, yaw, pitch, room: r };
   halt();
-  document.body.classList.toggle("mixing", show && DJ);
+  const canMix = DJ || window.guestDecks?.length;
+  document.body.classList.toggle("mixing", !!(show && canMix));
   inBooth = show;
   window.atDecks = DJ && show;
   window.watching = !DJ && show;
@@ -431,10 +435,14 @@ function booth(show) {
     window.rackView = null;
     window.resizeBooth();
   }
-  $("console").hidden = !show || !DJ;
+  $("console").hidden = !show || !canMix;
   for (const el of document.querySelectorAll("article,footer,aside,#stick"))
     el.hidden = show;
-  $("booth").textContent = show ? "Exit booth" : DJ ? "DJ booth" : "Watch DJ";
+  $("booth").textContent = show
+    ? "Exit booth"
+    : canMix
+      ? "DJ booth"
+      : "Watch DJ";
   if (show) {
     $("boothVol").value = $("vol").value;
     focusRack(window.rackView || (DJ ? "Crowd" : "All"));
@@ -447,13 +455,14 @@ function booth(show) {
   }
   draw();
 }
+decks.push(makeDeck("A"), makeDeck("B"));
+requestAnimationFrame(drawStack);
 if (!DJ) {
   $("booth").textContent = "Watch DJ";
   $("booth").onclick = () => booth(!inBooth);
 }
 if (DJ) {
   demoBuffer = demo();
-  decks.push(makeDeck("A"), makeDeck("B"));
   assign(decks[0], demoBuffer, "Soft Focus");
   $("wave").width = 960;
   $("wave").height = 100;
@@ -497,9 +506,7 @@ if (DJ) {
 
 // Learn absolute MIDI CCs and note-on buttons. No SysEx or device-specific driver.
 {
-  const controls = Array.from(document.querySelectorAll("[data-midi]")).filter(
-    (el) => DJ || el.closest("#lightDesk"),
-  );
+  const controls = Array.from(document.querySelectorAll("[data-midi]"));
   const chooser = $("targetControl");
   const storageKey = "clubroom.midi.v1";
   // Keep unavailable DJ targets when a guest edits lighting mappings.
@@ -583,6 +590,9 @@ if (DJ) {
         Number(el.min || 0) +
         (Number(el.max || 100) - Number(el.min || 0)) *
           (pitch ? ((value << 7) + key) / 16383 : value / 127);
+      if (/^[AB](High|Mid|Low)$/.test(el.id) && !pitch)
+        el.value =
+          value < 64 ? ((value - 64) * 24) / 64 : ((value - 64) * 9) / 63;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }
   }
@@ -598,6 +608,44 @@ if (DJ) {
   $("lxMidi").onclick = () => {
     $("midi").onclick();
     chooser.value = "lxPad0";
+  };
+  $("pioneer").onclick = () => {
+    let count = 0;
+    function add(status, key, id) {
+      const address = status + "-" + key;
+      if (
+        bindings.has(address) ||
+        [...bindings.values()].includes(id) ||
+        !targets.has(id)
+      )
+        return;
+      bindings.set(address, id);
+      count++;
+    }
+    for (const [i, id] of ["A", "B"].entries()) {
+      for (const [cc, k] of [
+        [11, "Play"],
+        [12, "Cue"],
+        [88, "Sync"],
+        [84, "Phones"],
+      ])
+        add(144 + i, cc, id + k);
+      for (const [cc, k] of [
+        [0, "Tempo"],
+        [7, "High"],
+        [11, "Mid"],
+        [15, "Low"],
+        [19, "Level"],
+      ])
+        add(176 + i, cc, id + k);
+      for (let n = 0; n < 8; n++) {
+        add(151 + 2 * i, n, id + "Hot" + n);
+        add(151 + 2 * i, 96 + n, id + "Loop" + n);
+      }
+    }
+    add(182, 31, "cross");
+    refreshOptions();
+    msg(count + " added" + persist());
   };
   $("learn").onclick = () => {
     learning = true;
