@@ -52,7 +52,7 @@ function speakerMap(m, span, sy, sz) {
       const strength = feeds[bus];
       const color =
         kind === "main" ? "#77f5ed" : kind === "sub" ? "#fc81af" : "#ffb964";
-      const a = 170 + (sign * width * 310) / r.w,
+      const a = mapX((sign * width * 310) / 336),
         // Stack the screen center and the subwoofer vertically so both remain visible.
         b = 12 + (depth * 216) / r.d;
       const radius = kind === "main" ? 7 : 5;

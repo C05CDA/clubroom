@@ -112,13 +112,28 @@ function calculate(state, hrir) {
     if (bar) {
       const entry = clip((z - 29) / 1.8, 0, 1),
         wc = entry * clip((-x - 2) / 1.6, 0, 1);
-      let travel = Math.hypot(sx, sy - 2, 21 - sz);
-      for (const [a, c, mix, leg] of [
-        [0, 21, bar * (1 - entry), 0],
-        [4.5, 29, bar * (entry - wc), Math.hypot(4.5, 8)],
-        [-2, 34, wc, Math.hypot(6.5, 5)],
-      ]) {
+      const door = x < 0 ? -5.5 : 5.5;
+      const yard = clip((-x - 24) / 2, 0, 1);
+      const side = clip((Math.abs(x) - 9) / 2, 0, 1),
+        lounge = clip((z - 46) / 2, 0, 1);
+      let travel = Math.hypot(sx - (r.arches ? door : 0), sy - 2, 21 - sz);
+      const openings = r.arches
+        ? [
+            [door, 21, bar * (1 - side - lounge), 0],
+            x < 0
+              ? [-9, 28, side - yard, Math.hypot(3.5, 7)]
+              : [9, 24.5, side, Math.hypot(3.5, 3.5)],
+            [-24, 28, yard, 15],
+            [-2.5, 46, lounge, 0],
+          ]
+        : [
+            [0, 21, bar * (1 - entry), 0],
+            [4.5, 29, bar * (entry - wc), Math.hypot(4.5, 8)],
+            [-2, 34, wc, Math.hypot(6.5, 5)],
+          ];
+      for (const [a, c, mix, leg] of openings) {
         travel += leg;
+        if (!mix) continue;
         const level = mix * (ref / (travel + Math.hypot(x - a, z - c))) ** 0.67;
         // Compensate for path() using the last leg for geometric spreading.
         const tap = (b, g) =>
@@ -138,7 +153,7 @@ function calculate(state, hrir) {
           );
         tap(2, 1);
         tap(-2, 0.46);
-        tap(4.8, 0.38);
+        tap(4.8, 0.38 * (r.arches ? 1 - yard : 1));
       }
       if (bar === 1) continue;
     }

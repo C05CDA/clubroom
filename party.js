@@ -88,12 +88,22 @@
       name: validName(v.name) || "Guest",
       x: watching
         ? (v.x < 0 ? -1 : 1) * clamp(Math.abs(v.x), 0.85, 3.8)
-        : clamp(v.x, -8.28, 8.28),
+        : window.venueKey === "arches"
+          ? clamp(v.x, -35.5, 20.5)
+          : clamp(v.x, -8.28, 8.28),
       z: watching
         ? 1.12
         : id === hostId && v.booth
           ? 1.04
-          : clamp(v.z, 3.6, window.venueKey === "relay" ? 39.2 : 26.46),
+          : clamp(
+              v.z,
+              0.7,
+              window.venueKey === "arches"
+                ? 52.92
+                : window.venueKey === "relay"
+                  ? 39.2
+                  : 26.46,
+            ),
       booth: id === hostId && !!v.booth,
       yaw: clamp(v.yaw, -Math.PI, Math.PI),
       dance: !!v.dance,
@@ -179,7 +189,7 @@
     for (const p of players)
       if (p.id !== me) {
         m.fillStyle = p.id === (joining ? hostId : me) ? "#ffc466" : "#ff66cd";
-        m.fillRect(165 + (p.x * 336) / r.w, (p.z * 234) / r.d - 3, 10, 10);
+        m.fillRect(mapX(p.x) - 5, (p.z * 234) / r.d - 3, 10, 10);
       }
   };
   function send(link, data) {

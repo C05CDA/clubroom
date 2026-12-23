@@ -353,6 +353,196 @@ function relay(r) {
     );
   sign("R E L A Y", 0, 4, 0.65, 4.6);
 }
+function arches(r, count) {
+  // The two rear exits feed the link, then the long bar and yard passage.
+  for (const [a, b, c, d] of r.walls) {
+    const h = c >= 26 && a <= -24 ? 3.6 : 7;
+    box(
+      (a + b) / 2,
+      h / 2,
+      (c + d) / 2,
+      b - a,
+      h,
+      d - c,
+      a <= -24 ? 0x834c43 : 0x393746,
+    );
+  }
+  for (const [a, b, c, d] of r.zones.slice(1)) {
+    box((a + b) / 2, -0.08, (c + d) / 2, b - a, 0.16, d - c, 0x535164, 2);
+    if (a !== -36)
+      box((a + b) / 2, 3.54, (c + d) / 2, b - a, 0.18, d - c, black);
+  }
+  for (const side of sides) {
+    const x = 5.5 * side;
+    box(x, 4.9, 21, 3, 4.2, 0.3, black);
+    sign("103  /  OUT", x, 3.15, 20.8, 2.88, Math.PI);
+    sign("THE BOX", x, 3.15, 21.2, 2.88);
+    for (const offset of sides)
+      box(x + offset * 1.43, 1.4, 21, 0.09, 2.8, 0.4, cyan, 1);
+  }
+  sign("T H E   B O X", 0, 3.82, 0.48, 5);
+  for (let i = 0; i < 15; i++) {
+    const x = (i - 7) * 0.91;
+    box(
+      x,
+      3.65,
+      0.18,
+      0.43,
+      3.1 + Math.cos(i * 1.8) * 1.6,
+      0.24,
+      i % 2 ? pink : cyan,
+      1,
+    );
+  }
+  // Triangular suspended lighting frames.
+  for (let z = 5; z <= 19; z += 3)
+    for (let x = -6; x <= 6; x += 3) {
+      const color = x < 0 ? cyan : pink;
+      for (let j = 0; j < 3; j++) {
+        const t = (j * 2 * Math.PI) / 3;
+        box(
+          x + 0.64 * Math.sin(t),
+          4.96,
+          z + 0.64 * Math.cos(t),
+          2.22,
+          0.066,
+          0.066,
+          color,
+          1,
+          t,
+        );
+      }
+      add(new T.SphereGeometry(0.17, 8, 6), x, 4.89, z, ivory, 1);
+    }
+  box(0, 4.75, 36, 18, 0.27, 20, black);
+  sign("THE  103", 0, 3.48, 26.36, 5);
+  sign("YARD  →", -5, 2.76, 30.23, 3);
+  sign("←  BOX   /   WC  →", 0, 2.32, 26.37, 6);
+  sign("LOUNGE", -2.5, 2.95, 45.68, 2.8, Math.PI);
+  box(-2.5, 4.73, 46, 3, 4.54, 0.32, steel);
+  for (let i = 0; i < 10; i++) {
+    const z = 30.7 + i * 1.4;
+    box(6.65, 0.56, z, 1.14, 1.12, 1.4, 0x794435);
+    box(6.6, 1.14, z, 1.25, 0.1, 1.4, black);
+    box(6.04, 0.95, z, 0.06, 0.058, 1.39, amber, 1);
+    for (let j = 0; j < 3; j++) {
+      box(8.49, 1 + j * 0.56, z, 0.58, 0.06, 1.4, amber, 1);
+      for (let k = 0; k < 6; k++) {
+        const c = [0x239786, 0xdf8137, 0xa93451][(k + j) % 3];
+        box(8.45, 1.18 + j * 0.56, z - 0.55 + 0.22 * k, 0.13, 0.33, 0.13, c);
+        box(8.45, 1.38 + j * 0.56, z - 0.55 + 0.22 * k, 0.055, 0.11, 0.055, c);
+      }
+    }
+    box(0, 4.24, z, 11, 0.05, 0.058, i % 2 ? amber : pink, 1);
+  }
+  sign("BAR   /   103", 8.06, 3.26, 37, 5, -Math.PI / 2);
+  for (let i = 0; i < 5; i++) {
+    const z = 34 + i * 2;
+    box(-8.37, 0.78, z, 0.72, 1.56, 1.98, 0x75314e);
+    box(-7.58, 0.29, z, 1.18, 0.58, 1.98, 0x942e47);
+    box(-7.95, 1.68, z, 0.07, 0.07, 1.96, pink, 1);
+    box(-2.68 + i * 2.35, 0.49, 53, 2.32, 0.98, 2, 0x663963);
+    box(-2.68 + i * 2.35, 1.12, 53.7, 2.32, 1.22, 0.45, 0x854f75);
+  }
+  sign("LOUNGE", 2, 2.67, 53.8, 4, Math.PI);
+  for (let j = 0; j < 5; j++)
+    box(2, 3.4, 47 + j * 1.25, 12, 0.12, 0.08, amber, 1);
+  // Long tiled washroom.
+  sign("WC", 8.64, 2.92, 24.5, 2.7, -Math.PI / 2);
+  for (let i = 0; i < 7; i++) {
+    const x = 11.6 + i * 1.28;
+    box(x, 1.28, 22.58, 1.24, 2.32, 0.1, 0x358183);
+    box(x + 0.43, 1.13, 22.67, 0.08, 0.1, 0.07, ivory);
+    box(x, 0.88, 27.14, 1.26, 0.14, 1.1, ivory);
+    box(x, 0.97, 27.04, 0.72, 0.07, 0.58, steel);
+    box(x, 1.85, 27.6, 1.15, 1.33, 0.06, 0x92bfd1);
+    box(x, 2.57, 27.56, 1.15, 0.06, 0.06, cyan, 1);
+    box(x, 1.1, 27.36, 0.06, 0.42, 0.06);
+  }
+  // Portal frames and open courtyard with picnic tables and a kiosk.
+  for (let i = 0; i < 16; i++) {
+    const x = -9 - i;
+    for (const s of sides)
+      box(x, 1.7, 28 + s * 1.71, 0.095, 3.4, 0.08, cyan, 1);
+    box(x, 3.35, 28, 0.096, 0.06, 3.5, cyan, 1);
+    box(x, 0.014, 28, 0.12, 0.022, 3.5, 0x566fff, 1);
+  }
+  sign("COURTYARD", -9, 3.96, 28, 4, Math.PI / 2);
+  sign("←  103", -24.12, 2.78, 31.9, 3, -Math.PI / 2);
+  for (let i = 0; i < 4; i++) {
+    const z = 31.8 + i * 4;
+    box(-26.5, 0.8, z, 3, 0.14, 0.76, 0xb97941);
+    for (const s of sides) {
+      box(-26.5, 0.44, z + s * 0.68, 3, 0.094, 0.36, 0x925332);
+      box(-26.5 + s, 0.4, z, 0.15, 0.8, 1.58, steel);
+    }
+    box(-30, 4.1, z, 12, 0.036, 0.036);
+    for (let k = 0; k < 11; k++)
+      add(new T.SphereGeometry(0.115, 6, 5), -35 + k, 4, z, amber, 1);
+  }
+  box(-35, 0.55, 36.5, 2, 1.1, 9, 0x5d3537);
+  box(-35, 3, 36.5, 2, 0.22, 9, black);
+  for (let i = 0; i < 5; i++) {
+    const z = 32.4 + i * 2;
+    box(-34.2, 1.97, z, 0.12, 2.1, 0.12, black);
+    if (i === 4) continue;
+    box(-35.55, 1.8, z + 1, 0.32, 0.05, 1.92, amber, 1);
+    for (let j = 0; j < 7; j++)
+      box(
+        -35.5,
+        2,
+        z + 0.24 + j * 0.24,
+        0.12,
+        0.34,
+        0.12,
+        j % 2 ? 0x328c70 : 0xce664b,
+      );
+  }
+  for (let i = 0; i < 11; i++) {
+    const z = 32 + i * 1.25;
+    box(-24.68, 0.37, z, 0.71, 0.74, 1.22, 0x422933);
+    for (let j = 0; j < 4; j++)
+      add(
+        new T.ConeGeometry(0.32, 1.3 + random(i + j), 5),
+        -24.65,
+        1.08,
+        z - 0.45 + j * 0.28,
+        0x267558,
+      );
+  }
+  for (let i = 0; i < count * 12; i++)
+    person(
+      -32.8 + random(i + 12) * 3,
+      1.68,
+      31 + random(i + 41) * 12,
+      0,
+      810 + i,
+    );
+  for (let i = 0; i < 4; i++) {
+    const x = -2.7 + i * 2.7;
+    box(x, 0.34, 50.7, 1.55, 0.085, 0.79, steel);
+    box(x, 0.15, 50.7, 0.3, 0.3, 0.3, black);
+    box(x, 0.49, 50.7, 0.135, 0.21, 0.135, amber, 1);
+  }
+  sign("YARD BAR", -33.94, 2.82, 36.5, 4, Math.PI / 2);
+  for (let i = 0; i < 80; i++)
+    add(
+      new T.SphereGeometry(0.036, 4, 3),
+      -36 + random(i) * 12,
+      8 + random(i + 33) * 5,
+      26 + random(i + 80) * 20,
+      ivory,
+      1,
+    );
+  for (let i = 0; i < count * 30; i++)
+    person(
+      -4.5 + random(i + 200) * 9,
+      1.71,
+      32 + random(i + 70) * 11,
+      0,
+      500 + i,
+    );
+}
 function venue(r, count) {
   const { w, d, h, span, sy, sz, id } = r;
   const seated = !!r.rise,
@@ -362,6 +552,15 @@ function venue(r, count) {
   const scale = large ? 1.82 : 1;
   box(0, 0.55, sz * 0.5, stage, 1.1, sz);
   box(0, 1.53, 2.22, 3.2, 0.88, 1.12);
+  for (const s of sides) {
+    for (let i = 0; i < 7; i++) {
+      const top = ((7 - i) * 1.1) / 7,
+        z = 3 + ((i + 0.5) * 2) / 7;
+      box(s * 3.35, top / 2, z, 2.12, top, 2 / 7, steel);
+      box(s * 3.35, top + 0.008, z + 0.105, 2.08, 0.02, 0.055, cyan, 1);
+    }
+    sign("↑ BOOTH", s * 3.35, 1.41, 3, 1.82);
+  }
   animateHardware = hardware(scene);
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
   if (!r.hall)
@@ -436,6 +635,7 @@ function venue(r, count) {
   for (let i = 0; i < count * (outside ? 860 : 320); i++) {
     const x = (random(i + 47) - 0.5) * w * 0.92,
       z = sz + 1.6 + random(i * 37) * (d - sz - 2);
+    if (z < 5.7 && Math.abs(Math.abs(x) - 3.35) < 1.32) continue;
     if (Math.abs(x) > 1.24) person(x, 1.44 + random(i * 17) * 0.37, z, 0, i);
   }
 }
@@ -515,12 +715,14 @@ window.build = (r, mode, count) => {
   {
     box(0, h + 0.1, d / 2, w, 0.19, d, 0x221b36);
     if (!r.auto) {
-      for (let s of sides)
-        box(s * (w / 2 + 0.1), h / 2, d / 2, 0.18, h, d, 0x382947);
+      if (!r.arches)
+        for (let s of sides)
+          box(s * (w / 2 + 0.1), h / 2, d / 2, 0.18, h, d, 0x382947);
       for (let z of [-0.1, d + 0.1]) box(0, h / 2, z, w, h, 0.18, 0x291e3c);
     }
   }
-  if (r.hall) relay(r);
+  if (r.arches) arches(r, count);
+  else if (r.hall) relay(r);
   venue(r.hall ? { ...r, d: r.hall } : r, count);
   // Cull distant sections of the audience outside the camera frustum.
   const chunks = new Map();
@@ -694,7 +896,9 @@ window.updateGuests = (dt, hit, energy) => {
     dirty = true;
   }
   for (const { body, arms, legs, p } of avatars.values()) {
-    body.visible = !(window.rackView && (p.booth || p.watching));
+    body.visible =
+      !(window.rackView && (p.booth || p.watching)) &&
+      Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > 0.52;
     const ease = 1 - Math.exp(-dt * 13);
     const walk = Math.min(
       1,
@@ -707,7 +911,10 @@ window.updateGuests = (dt, hit, energy) => {
     const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const swing = motion ? Math.sin(stride * 6) : 0;
     const bounce = p.dance && motion ? 0.09 * (swing + 1) + 0.14 * hit : 0;
-    body.position.y = p.booth || p.watching ? 1.1 + bounce * 0.22 : bounce;
+    body.position.y =
+      p.booth || p.watching
+        ? 1.1 + bounce * 0.22
+        : window.stageHeight(body.position.x, body.position.z) + bounce;
     body.rotation.z = p.dance ? swing * 0.13 : 0;
     for (let j = 0; j < 2; j++) {
       arms[j].rotation.z =

@@ -156,11 +156,18 @@ function spatialize(span, sy, sz, y, distance) {
   const hall = r.hall || r.d;
   const ramp = (t) => clamp(t, 0, 1);
   const bar = r.hall ? ramp((z - 21) / 2) : 0;
-  const entry = bar * ramp((z - 29) / 1.8);
-  const tile = entry * ramp((-x - 2) / 1.6);
-  const shadow = bar * ramp((Math.abs(x) - 1.8) / 4);
+  const yard = r.arches ? ramp((-x - 24) / 2) : 0;
+  const entry = r.arches
+    ? bar * Math.max(ramp((Math.abs(x) - 9) / 2), ramp((z - 46) / 2))
+    : bar * ramp((z - 29) / 1.8);
+  const tile = r.arches ? (x > 9 ? entry : 0) : entry * ramp((-x - 2) / 1.6);
+  const shadow =
+    bar *
+    (r.arches
+      ? Math.max(ramp((z - 24) / 7), ramp((Math.abs(x) - 6) / 3))
+      : ramp((Math.abs(x) - 1.8) / 4));
   // A parallel dry route keeps the original response on the dance floor.
-  const loss = bar * 5 + shadow * 4 + entry * 6 + tile * 5;
+  const loss = bar * 5 + shadow * 4 + entry * 6 + tile * 5 + yard * 5;
   target(window.directRoom.gain, 1 - bar);
   target(doorGain.gain, bar * 10 ** (-loss / 20));
   target(
@@ -223,7 +230,8 @@ function spatialize(span, sy, sz, y, distance) {
     r.rt * (1 - 0.46 * people) * (1 - bar) +
     bar * 0.53 -
     entry * 0.15 +
-    tile * 0.68;
+    tile * 0.68 -
+    yard * 0.21;
   const size = clamp(
     hall * 0.0022 * (1 - 0.5 * bar - 0.16 * tile),
     0.005,
@@ -245,6 +253,7 @@ function spatialize(span, sy, sz, y, distance) {
     +mix.screen *
       ambience *
       (1 - blend) *
+      (1 - 0.93 * yard) *
       r.reflect *
       (1 - 0.45 * people) *
       0.83,

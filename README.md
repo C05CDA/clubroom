@@ -12,11 +12,20 @@
 
 ## Explore
 
-Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse and Relay without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
+Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse, Relay and Arches without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
 
 Relay is an original simulation. Its directional sound follows the openings between rooms, with frequency-dependent attenuation and a longer local decay in the tiled washroom. These parameters are estimates. Every listener renders their own position from the same stereo mix.
 
+### Arches
+
+The ground floor adapts [Ministry Venues’ published London plan](https://ministryvenues.com/wp-content/uploads/2026/04/Floor_Plans_MoS_2026.pdf), page 3, Box option 1. Walk through either rear exit of The Box into The 103. Follow the cyan tunnel to the courtyard or explore the bar, WC and lounge. One shared DJ mix carries through the doorways. The tunnel attenuates treble and the outdoor space has less reverberation.
+
+This is an unofficial interpretation with simplified angles, estimated dimensions, original fixtures and simulated acoustics. It omits the upper level and service spaces.
+
 ## Watch the DJ
+
+In all venues, walk up either cyan staircase beside the subwoofers, turn behind the mixer and drag to look down. You can move freely and watch the live controls. Walk back down the stairs to leave.
+
 
 Guests can select **Watch DJ** to join the platform. Choose **All** for the whole setup, **A**, **Mixer** or **B** for a close-up, or **Crowd** to look out over the floor. Drag to look around. **Exit booth** returns you to your previous spot in the same club.
 

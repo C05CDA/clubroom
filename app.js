@@ -47,6 +47,67 @@ r = {
   ],
 };
 const clubs = {
+  // Ground-floor adaptation of Ministry Venues' Box option 1, rotated so the DJ is north.
+  arches: {
+    ...r,
+    name: "Arches",
+    arches: true,
+    d: 54,
+    hall: 21,
+    rt: 1.04,
+    reflect: 0.51,
+    low: 8,
+    seats: [
+      ["The Box", 0, 12],
+      ["Front row", 1, 5],
+      ["103 bar", 1, 35],
+      ["Entrance tunnel", -17, 28],
+      ["Courtyard", -29, 35],
+      ["Washroom", 15, 24],
+      ["Lounge", 2, 48],
+    ],
+    zones: [
+      [-9, 9, 0, 54],
+      [-24, -9, 26, 30],
+      [-36, -24, 26, 46],
+      [9, 21, 21, 28],
+    ],
+    walls: [
+      [-9, -8.8, 0, 26],
+      [-9, -8.8, 30, 54],
+      [8.8, 9, 0, 23],
+      [8.8, 9, 26, 54],
+      [-9, -7, 20.85, 21.15],
+      [-4, 4, 20.85, 21.15],
+      [7, 9, 20.85, 21.15],
+      [-4, 3, 21, 24],
+      [-4, 4, 25.9, 26.2],
+      [-7, -6.7, 21, 23],
+      [-9, -4, 45.8, 46.1],
+      [-1, 9, 45.8, 46.1],
+      [-9, -5, 46, 54],
+      [-36, -9, 26, 26.2],
+      [-24, -9, 29.8, 30],
+      [-24, -23.8, 30, 46],
+      [-36, -24, 45.8, 46],
+      [-36, -35.8, 26, 46],
+      [9, 21, 21, 21.2],
+      [9, 21, 27.8, 28],
+      [20.8, 21, 21, 28],
+    ],
+    furniture: [
+      [6, 9, 30, 44],
+      [-8.8, -7, 33, 43],
+      [-4, 8, 52, 54],
+      [9.5, 20.5, 26.5, 28],
+      [11, 20, 21, 22.7],
+      [-36, -34, 32, 41],
+      [-25, -24, 31.4, 45.2],
+      ...[-2.7, 0, 2.7, 5.4].map((a) => [a - 0.78, a + 0.78, 50.3, 51.1]),
+      ...[31, 35, 39, 43].map((t) => [-28, -25, t, t + 1.6]),
+    ],
+  },
+
   pulse: r,
   relay: {
     ...r,
@@ -91,7 +152,25 @@ window.switchClub = (key) => {
   if (inBooth) booth(true);
   else if (window.guestMode) move(Math.random() * 4 - 2, 9 + Math.random() * 5);
 };
+const mapX = (a) =>
+  r.arches ? 2 + ((a + 36) * 336) / 57 : 170 + (a * 336) / r.w;
+window.stageHeight = (a, b) =>
+  Math.abs(a) < 4.84 ? clamp((5 - b) / 2, 0, 1) * 1.1 : 0;
 function blocked(a, b) {
+  const u = Math.abs(a);
+  if (
+    b < 0.68 ||
+    (b >= 1.5 && b < 3.32 && u < 1.89) ||
+    (b >= 3.01 && b < 5 && Math.abs(u - 3.35) > 0.91 && u < 5.04)
+  )
+    return true;
+  if (b < 3.6 && u > 4.5) return true;
+  if (
+    r.arches &&
+    !r.zones.some(([l, h, f, t]) => a >= l && a <= h && b >= f && b <= t)
+  )
+    return true;
+
   return (
     r.walls &&
     [...r.walls, ...r.furniture].some(
@@ -101,7 +180,21 @@ function blocked(a, b) {
   );
 }
 function area() {
-  if (inBooth) return "DJ booth";
+  if (inBooth || z <= 3) return "DJ booth";
+  if (r.arches)
+    return z < 21
+      ? "The Box"
+      : x < -24
+        ? "Courtyard"
+        : x < -9
+          ? "Entry tunnel"
+          : x > 9
+            ? "Washroom"
+            : z > 46
+              ? "Lounge"
+              : z < 26
+                ? "Link"
+                : "The 103";
   if (!r.hall || z < 21) return "Dance floor";
   return z < 29 ? "Bar" : x < -2 ? "Washroom" : "Entrance";
 }
@@ -116,7 +209,7 @@ function update() {
       : window.rackView === "All"
         ? 3.46
         : 3.18
-    : 1.67;
+    : 1.67 + window.stageHeight(x, z);
   $("place").textContent = r.name + " / " + area();
   look(x, y, z, yaw, pitch);
   $("deg").textContent = Math.round(yaw / rad) + "°";
@@ -143,20 +236,40 @@ function drawMap() {
     m.lineTo(338, i * 39 + 2);
     m.stroke();
   }
+  if (r.arches) {
+    m.fillStyle = "#101226";
+    m.fillRect(0, 0, 340, 240);
+    m.fillStyle = "#3b385d";
+    for (const [a, b, c, d] of r.zones)
+      m.fillRect(
+        mapX(a),
+        2 + (c * 234) / r.d,
+        mapX(b) - mapX(a),
+        ((d - c) * 234) / r.d,
+      );
+  }
+  m.fillStyle = "#7fffea";
+  for (const a of [-3.35, 3.35])
+    m.fillRect(
+      mapX(a - 0.9),
+      2 + (3 * 234) / r.d,
+      mapX(1.8) - mapX(0),
+      (2 * 234) / r.d,
+    );
   if (r.walls) {
     m.fillStyle = "#ffbb77";
     for (const [a, b, c, d] of [...r.walls, ...r.furniture])
       m.fillRect(
-        170 + (a * 336) / r.w,
+        mapX(a),
         2 + (c * 234) / r.d,
-        ((b - a) * 336) / r.w,
+        Math.max(2, mapX(b) - mapX(a)),
         Math.max(3, ((d - c) * 234) / r.d),
       );
   }
   speakerMap(m, span, sy, sz);
   window.drawGuests?.(m);
   m.save();
-  m.translate(170 + (x * 336) / r.w, (z * 234) / r.d + 2);
+  m.translate(mapX(x), (z * 234) / r.d + 2);
   m.rotate(yaw);
   m.fillStyle = "#9bd9ff40";
   m.beginPath();
@@ -180,12 +293,16 @@ function choose(n, instant = false) {
   vx = vz = 0;
   const [, a, b] = r.seats[seat];
   destination = null;
-  if (instant || r.hall || reduceMotion.matches) {
+  if (instant || z < 5 || r.hall || reduceMotion.matches) {
     x = a;
     z = b;
   } else destination = [a, b];
   pitch = 0;
-  yaw = r.hall && seat === 2 ? -Math.PI / 2 : 0;
+  yaw = r.arches
+    ? [0, 0, Math.PI / 2, Math.PI / 2, -2.35, Math.PI, Math.PI][seat]
+    : r.hall && seat === 2
+      ? -Math.PI / 2
+      : 0;
   update();
 }
 function select() {
@@ -218,8 +335,15 @@ $("yaw").oninput = (e) => {
 };
 function move(a, b, manual = true) {
   if (inBooth) return;
-  if (!blocked(a, z)) x = clamp(a, -r.w * 0.46, r.w * 0.46);
-  if (!blocked(x, b)) z = clamp(b, r.sz + 0.6, r.d * 0.98);
+  const steps = Math.ceil(Math.hypot(a - x, b - z) / 0.16);
+  const dx = (a - x) / steps,
+    dz = (b - z) / steps;
+  for (let i = 0; i < steps; i++) {
+    const nx = clamp(x + dx, r.arches ? -35.5 : -8.28, r.arches ? 20.5 : 8.28),
+      nz = clamp(z + dz, 0.7, r.d * 0.98);
+    if (!blocked(nx, z)) x = nx;
+    if (!blocked(x, nz)) z = nz;
+  }
 
   if (manual) $("seat").value = -1;
   update();
@@ -237,13 +361,16 @@ for (const el of [$("map"), $("view")]) {
     if (el === $("map")) {
       const b = el.getBoundingClientRect();
       destination = [
-        ((e.clientX - b.left) / b.width - 0.5) * r.w,
-        clamp(((e.clientY - b.top) / b.height) * r.d, r.sz + 0.6, r.d * 0.98),
+        r.arches
+          ? ((e.clientX - b.left) / b.width) * 57 - 36
+          : ((e.clientX - b.left) / b.width - 0.5) * r.w,
+        clamp(((e.clientY - b.top) / b.height) * r.d, 0.7, r.d * 0.98),
       ];
-      destination[0] = clamp(destination[0], -r.w * 0.46, r.w * 0.46);
+      if (!r.arches)
+        destination[0] = clamp(destination[0], -r.w * 0.46, r.w * 0.46);
 
       $("seat").value = -1;
-      if (r.hall) {
+      if (r.hall || z < 5 || destination[1] < 5) {
         if (!blocked(...destination)) {
           [x, z] = destination;
           update();
@@ -266,7 +393,7 @@ for (const el of [$("map"), $("view")]) {
 }
 $("view").ondblclick = () => {
   pitch = 0;
-  yaw = r.hall && seat === 2 ? -Math.PI / 2 : 0;
+  yaw = z <= 3 ? Math.PI : 0;
   update();
 };
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
