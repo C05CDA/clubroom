@@ -28,7 +28,7 @@ function makeDeck(id) {
 
  <div class="gridKeys">${["÷2", "×2", "Beat here", "Sync"].map((k, i) => `<button id="${id + ["Half", "Double", "Anchor", "Sync"][i]}" data-midi="${id} · ${k}">${k}</button>`).join("")}<output id="${id}Delta"></output></div>
  <div class="deckKeys">${["Play", "Cue", "Set", "Phones", "Match"].map((k) => `<button id="${id + k}" data-midi="${id} · ${k}">${k}</button>`).join("")}</div>
- <div class="channel">${range(id + "Low", "Low", -24, 9, 0)}${range(id + "Mid", "Mid", -24, 9, 0)}${range(id + "High", "High", -24, 9, 0)}${range(id + "Level", "Level", 0, 100, 100)}</div>
+ <div class="channel">${range(id + "Low", "Low", -24, 9, 0)}${range(id + "Mid", "Mid", -24, 9, 0)}${range(id + "High", "High", -24, 9, 0)}</div>
  <div class="rate"><button id="${id}Back" data-midi="${id} · Nudge back" title="Back 25 ms">−25</button>${range(id + "Tempo", "Tempo", -20, 20, 0, 0.1)}<button id="${id}Ahead" data-midi="${id} · Nudge forward" title="Forward 25 ms">+25</button></div>`;
   $(id + "Load").onclick = () => $(id + "File").click();
   $(id + "File").onchange = (e) => loadDeck(d, e.target);
@@ -82,19 +82,21 @@ function makeDeck(id) {
     }
     matchBeat(d, true);
   };
-  box.querySelectorAll("input[data-midi]").forEach((input) => {
-    input.oninput = () => {
-      if (input.id === id + "Tempo") {
-        unlock();
-        d.exact = null;
-      }
-      channel(d);
-    };
-    input.ondblclick = () => {
-      input.value = input.defaultValue;
-      input.oninput();
-    };
-  });
+  [...box.querySelectorAll("input[data-midi]"), $(id + "Level")].forEach(
+    (input) => {
+      input.oninput = () => {
+        if (input.id === id + "Tempo") {
+          unlock();
+          d.exact = null;
+        }
+        channel(d);
+      };
+      input.ondblclick = () => {
+        input.value = input.defaultValue;
+        input.oninput();
+      };
+    },
+  );
   performancePads(d, box);
   channel(d);
   return d;

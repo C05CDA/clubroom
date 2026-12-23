@@ -97,6 +97,40 @@
               value="65"
               aria-label="DJ headphone volume"
           /></label>
+          <div id="lineFaders" role="group" aria-label="Channel levels">
+            <label>
+              <b>A</b>
+              <input
+                id="ALevel"
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                aria-label="Deck A level"
+                aria-orientation="vertical"
+                data-midi="A · Level"
+              />
+              <output id="ALevelVal" for="ALevel"></output>
+            </label>
+            <div class="levelScale" aria-hidden="true">
+              <span>100</span><span>75</span><span>50</span><span>25</span
+              ><span>0</span>
+            </div>
+            <label>
+              <b>B</b>
+              <input
+                id="BLevel"
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                aria-label="Deck B level"
+                aria-orientation="vertical"
+                data-midi="B · Level"
+              />
+              <output id="BLevelVal" for="BLevel"></output>
+            </label>
+          </div>
           <label
             >Crossfader<input
               type="range"

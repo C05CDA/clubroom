@@ -537,3 +537,75 @@ body:has(#angles:not([hidden])) #actions {
     grid-template-columns: 1fr;
   }
 }
+
+#lineFaders {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr;
+  background: #141427;
+  padding: 6px 3px;
+  box-shadow: var(--well);
+}
+#lineFaders label {
+  --tint: #73ffee;
+  justify-items: center;
+  gap: 3px;
+  font: bold 12px/14px monospace;
+  color: var(--tint);
+}
+#lineFaders label:last-child {
+  --tint: #ff88bc;
+}
+#lineFaders output {
+  font-size: 11px;
+}
+.levelScale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: 20px 0;
+  color: #b6b5d3;
+  text-align: center;
+  font: 10px/10px monospace;
+}
+#console #lineFaders input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 44px;
+  height: 136px;
+  margin: 0;
+  padding: 0;
+  cursor: ns-resize;
+  touch-action: none;
+  box-shadow: none;
+  background:
+    linear-gradient(to top, var(--tint) var(--fill), #444260 var(--fill))
+      center / 5px 120px no-repeat,
+    repeating-linear-gradient(to top, #777695 0 1px, transparent 1px 15px)
+      center / 26px 121px no-repeat;
+  --cap: linear-gradient(
+    #bbbcd4,
+    #555575 40%,
+    var(--tint) 40% 60%,
+    #38394d 60%,
+    #777895
+  );
+}
+#lineFaders input::-webkit-slider-thumb {
+  width: 38px;
+  height: 16px;
+  background: var(--cap);
+}
+#lineFaders input::-moz-range-thumb {
+  width: 36px;
+  height: 14px;
+  background: var(--cap);
+}
+#lineFaders input:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+@media (max-width: 850px) {
+  #lineFaders {
+    grid-area: 1 / 1 / 5 / 2;
+  }
+}

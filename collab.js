@@ -13,7 +13,7 @@ function decodeDJ(text, max) {
 const panel = $("console");
 const deckControls = new Map();
 for (const el of panel.querySelectorAll(
-  ".deck button,.deck input:not([type=file]),#middle,#cross",
+  ".deck button,.deck input:not([type=file]),#lineFaders input,#middle,#cross",
 )) {
   if (!/Load$|Phones$/.test(el.id)) deckControls.set(el.id, el);
 }
