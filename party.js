@@ -340,8 +340,8 @@
     clearTimeout(timeout);
     if (joining && !incoming)
       timeout = setTimeout(
-        () => fail("Audio unavailable • try another network"),
-        20000,
+        () => fail("Audio timed out • try a hotspot or TURN relay"),
+        35000,
       );
     live = true;
     $("connect").hidden = true;
@@ -514,7 +514,32 @@
         ),
     });
   }
+  function connectionOptions() {
+    const options = window.clubSignal || {};
+    const config = options.config || {};
+    const iceServers = [...(config.iceServers ?? [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" },
+    ])];
+    const raw = $("turnUrls").value.trim();
+    const username = $("turnUser").value.trim();
+    const credential = $("turnPass").value;
+    if (raw || username || credential) {
+      const urls = raw.split(/\s+/);
+      if (!username || !credential || urls.some(url => !/^turns?:[^/\s@]+$/i.test(url)))
+        throw new Error("Enter TURN URLs, username and temporary password.");
+      iceServers.push({ urls, username, credential });
+    }
+    return { ...options, config: { ...config, iceServers } };
+  }
   $("enter").onclick = async () => {
+    let options;
+    try {
+      options = connectionOptions();
+    } catch (error) {
+      $("warning").textContent = error.message;
+      return;
+    }
     $("enter").disabled = true;
     $("warning").textContent = "Connecting…";
     name = validName($("alias").value) || name;
@@ -525,13 +550,11 @@
         (window.clubMixer || source)?.connect(window.broadcast);
       }
       timeout = setTimeout(
-        () => fail("No direct connection • try another network"),
+        () => fail("Signaling timed out • check internet access and retry"),
         25000,
       );
-      peer = new Peer(me, {
-        config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] },
-        ...window.clubSignal,
-      });
+      peer = new Peer(me, options);
+      $("turnPass").value = "";
       peer.on("call", receiveCall);
       peer.on("connection", (link) => link.on("open", () => accept(link)));
       peer.on("error", (err) => {
@@ -554,6 +577,12 @@
           connected();
           return;
         }
+        if (upstream) return;
+        clearTimeout(timeout);
+        timeout = setTimeout(
+          () => fail("Couldn’t reach the DJ • check the invite, try a hotspot or configure a TURN relay"),
+          35000,
+        );
         upstream = peer.connect(hostId, {
           reliable: true,
           serialization: "json",

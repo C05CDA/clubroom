@@ -535,6 +535,17 @@
         Cloud coordinates connections. Only invite people you trust. Play music
         you have permission to share.
       </p>
+      <details id="relayOptions">
+        <summary>Advanced • TURN relay</summary>
+        <p>Optional fallback for restricted networks. Use temporary credentials
+          from a trusted provider. The relay can see network addresses and
+          carry encrypted audio and game data. Settings last until reload.</p>
+        <label>TURN URLs (one per line)
+          <textarea id="turnUrls" rows="2" spellcheck="false" placeholder="turns:relay.example.org:443?transport=tcp"></textarea>
+        </label>
+        <label>Username <input id="turnUser" autocomplete="off" /></label>
+        <label>Temporary password <input id="turnPass" type="password" autocomplete="off" /></label>
+      </details>
       <button id="enter">Start hosting</button>
       <p id="warning" role="status"></p>
     </dialog>

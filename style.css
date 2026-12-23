@@ -1081,6 +1081,11 @@ dialog label {
   text-transform: uppercase;
   white-space: nowrap;
 }
+#relayOptions { margin-bottom: 16px; }
+#relayOptions summary { cursor: pointer; color: #85ffde; }
+#relayOptions label { display: block; margin-bottom: 10px; }
+#relayOptions input,
+#relayOptions textarea,
 #alias {
   background: #101022;
   color: white;
