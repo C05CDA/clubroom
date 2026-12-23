@@ -620,8 +620,20 @@ body:has(#angles:not([hidden])) #actions {
 #taskHint {position:fixed; z-index:8; top:19%; left:50%; transform:translateX(-50%); max-width:76vw; padding:8px 12px; background:#101129e8; color:#ffe4a3; white-space:normal;}
 body:has(dialog[open]) #taskHint {display:none;}
 #shift h2 {clear:both; overflow-wrap:anywhere;} #shift .slip {margin:10px 0;} #shift button:disabled {opacity:.55;}
-#walkup { position:fixed; z-index:12; left:50%; top:21%; transform:translateX(-50%); width:min(340px,88vw); padding:14px; border:1px solid #6b617e; border-top:3px solid #ffcf56; background:#101129f7; box-shadow:4px 4px #08071899; color:#fff1cd; font: bold 14px/1.45 monospace; }
+#walkup { position:fixed; z-index:12; left:50%; bottom:23%; transform:translateX(-50%); width:min(340px,88vw); padding:14px; border:1px solid #6b617e; border-top:3px solid #ffcf56; background:#101129f7; box-shadow:4px 4px #08071899; color:#fff1cd; font: bold 14px/1.45 monospace; }
 #walkup p {margin:0 0 10px}
 #walkup button {min-height:40px;padding:8px 14px;}
 #walkup button:first-of-type {background:#74ffed;color:#11152b;}
 body:has(dialog[open]) #walkup {display:none;}
+#flirt {width:auto;}
+#smallTalk {position:fixed; z-index:12; left:50%; bottom:22%; transform:translateX(-50%); width:min(390px,90vw); max-height: 60dvh; overflow:auto; padding:16px; background:#101129f7; border:1px solid #6b617e; border-top:3px solid var(--mint); box-shadow:5px 5px #08071899; color:#f8edff; font: bold 14px/1.45 monospace;}
+#smallTalk strong {color:var(--mint);letter-spacing:1px}
+#smallTalk p {margin:8px 0 14px}
+#smallTalk button {padding:8px 11px;min-height:40px;white-space:normal;margin:2px;}
+#smallTalk [data-chat=reply] {color:#151327;background:var(--mint);}
+#smallTalk div {margin-top:6px;display:flex;justify-content:space-between}
+body:has(dialog[open]) #smallTalk {display:none;}
+@media(max-width:600px){#nearby{width:93vw;flex-wrap:wrap;justify-content:center;}}
+@media(max-height:500px){
+  #smallTalk,#walkup{bottom:12%;max-height:76dvh;overflow:auto;left:auto;right:10px;transform:none;width:min(380px,58vw);}
+}

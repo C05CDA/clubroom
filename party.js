@@ -128,6 +128,7 @@
       order: Number.isFinite(v.order) ? v.order : 0,
       serving: [1, 2, 3].includes(v.serving) ? v.serving : 0,
       sip: Number.isFinite(v.sip) ? v.sip : 0,
+      flirt: v.flirt===true,
       busy: v.busy !== false,
       dance: !!v.dance,
       style: styles.includes(v.style) ? v.style : styles[0],
@@ -137,6 +138,7 @@
   function self() {
     return {
       ...window.social,
+      flirt: $("flirt")?.checked===true,
       busy:
         inBooth || document.hidden || !!document.querySelector("dialog[open]"),
       id: me,

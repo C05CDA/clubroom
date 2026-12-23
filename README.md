@@ -124,3 +124,9 @@ Open **Menu → Night shift** for shortcuts, or walk to a station and press **E*
 The host resolves actions, timers and station ownership. Favors belong to individual players. Changing venue clears active shifts, orders and favors. Points last for the current session. Run `node activities.test.mjs` to check the activity rules.
 
 Nearby crowd members can also approach you with a favor. Each player gets a random 3–7 minute cooldown. A visitor needs a clear path and six seconds of idle time. Choose **Help out** or **Not now**, walk away, or let the invitation expire after 18 seconds. The gold marker identifies your contact. Hand in the favor there or with Mika at the entrance.
+
+## Small talk
+
+Face a nearby NPC and press **T** or tap **Talk**. Pick a reply, ask **What else?** for another topic, or leave with **Later** or by walking away. A turquoise marker identifies your conversation partner. Gold still marks favors.
+
+About 45% of random walk-ups are now casual conversations. They share the existing cooldown with favors and never start a quest. The host reserves the speaker while you talk. Other players see the interaction, while the dialogue panel appears only for you. Turn off **Flirty NPC remarks** in the game menu to skip those lines on your device.

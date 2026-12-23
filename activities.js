@@ -107,6 +107,131 @@
     !jobOf(p.id) &&
     !s.orders[p.id] &&
     !s.quests[p.id];
+  const available = (p) =>
+    !p.busy &&
+    !p.booth &&
+    !p.watching &&
+    !p.order &&
+    !(p.seat >= 0) &&
+    !jobOf(p.id) &&
+    !s.orders[p.id];
+  const actor = (i) =>
+    i < 0 ? window.floorCast?.[-1 - i] : window.nightCrowd?.people[i];
+  const nickname = (n) => n.name || chatter.name(Math.abs(n.i));
+  function canTalk(p, n, limit) {
+    if (
+      !n ||
+      n.activity === "away" ||
+      !near(p, n, n.bar ? limit + 1.35 : limit)
+    )
+      return false;
+    if (!n.bar)
+      for (let i = 1; i < 10; i++)
+        if (blocked(p.x + ((n.x - p.x) * i) / 10, p.z + ((n.z - p.z) * i) / 10))
+          return false;
+    return ![...Object.values(s.offers), ...Object.values(s.quests)].some(
+      (v) => v.npc === n.i,
+    );
+  }
+  function closest(p) {
+    if (!available(p) || s.offers[p.id]) return;
+    let best,
+      score = Infinity;
+    for (const n of [
+      ...(window.nightCrowd?.people || []),
+      ...(window.floorCast || []),
+    ]) {
+      const dx = n.x - p.x,
+        dz = n.z - p.z,
+        d = Math.hypot(dx, dz);
+      if (d > (n.bar ? 3.6 : 2.25)) continue;
+      const aim = (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / d;
+      const rank = d + 2 * (1 - aim);
+      if (aim > 0.48 && rank < score && canTalk(p, n, 2.25)) {
+        best = n;
+        score = rank;
+      }
+    }
+    return best;
+  }
+  function conversation(p, a, offer) {
+    if (a.op === "greet") {
+      if (offer || !available(p) || !Number.isInteger(a.npc)) return;
+      const n = actor(a.npc);
+      if (!canTalk(p, n, 2.7)) return;
+      s.offers[p.id] = {
+        npc: n.i,
+        x: n.x,
+        z: n.z,
+        faceX: p.x,
+        faceZ: p.z,
+        name: nickname(n),
+        chat: true,
+        manual: true,
+        topic: chatter.topic(n.i, p.flirt),
+        seq: ++serial,
+        ready: true,
+        end: now() + 35,
+      };
+      return;
+    }
+    if (
+      !offer?.chat ||
+      !offer.ready ||
+      offer.seq !== a.seq ||
+      offer.end <= now()
+    )
+      return;
+    if (a.op === "bye") {
+      delete s.offers[p.id];
+      return;
+    }
+    if (!available(p) || !near(p, offer, actor(offer.npc)?.bar ? 4.1 : 2.8))
+      return;
+    if (a.op === "reply" && [0, 1].includes(a.choice) && offer.choice == null)
+      offer.choice = a.choice;
+    else if (a.op === "more") {
+      offer.topic = chatter.topic(offer.npc, p.flirt, offer.topic);
+      delete offer.choice;
+    } else return;
+    offer.seq = ++serial;
+    offer.end = now() + 35;
+  }
+  let selected, lastLine;
+  function showChat(p, offer, visitor) {
+    if (!window.chatter) return;
+    const candidate = closest(p);
+    selected = candidate?.i;
+    $("greet").hidden = !candidate;
+    if (candidate) {
+      const label = "Talk · " + nickname(candidate) + " · T";
+      if ($("greet").textContent !== label) $("greet").textContent = label;
+    }
+    const card = offer?.chat && chatter.cards[offer.topic];
+    const visible =
+      card &&
+      offer.ready &&
+      visitor &&
+      available(p) &&
+      near(p, visitor, visitor.bar ? 4.1 : 2.85) &&
+      (!card[5] || p.flirt);
+    $("smallTalk").hidden = !visible;
+    if (!visible) {
+      lastLine = null;
+      return;
+    }
+    if (lastLine === offer.seq) return;
+    lastLine = offer.seq;
+    const answered = offer.choice != null;
+    $("speakerName").textContent =
+      offer.name + (card[5] ? "  ♥" : "  /  FLOOR");
+    $("chatLine").textContent = card[answered ? 2 + offer.choice * 2 : 0];
+    for (let i = 0; i < 2; i++) {
+      const b = $("answer" + i);
+      b.hidden = answered;
+      b.textContent = card[1 + i * 2];
+    }
+  }
   function visit(p) {
     const id = p.id,
       world = window.nightCrowd;
@@ -116,6 +241,19 @@
       timers.set(id, { next: delay(), since: t, x: p.x, z: p.z });
     const timer = timers.get(id);
     const offer = s.offers[id];
+    if (offer?.chat && offer.ready) {
+      timer.since = t;
+      if (
+        !available(p) ||
+        !near(p, offer, actor(offer.npc)?.bar ? 4.1 : 2.8) ||
+        !actor(offer.npc) ||
+        actor(offer.npc).activity === "away" ||
+        t >= offer.end ||
+        (!p.flirt && chatter.cards[offer.topic][5])
+      )
+        delete s.offers[id];
+      return;
+    }
     if (!free(p) || Math.hypot(p.x - timer.x, p.z - timer.z) > 0.65) {
       Object.assign(timer, { x: p.x, z: p.z, since: t });
       delete s.offers[id];
@@ -164,13 +302,16 @@
       });
       if (!candidates.length) continue;
       const npc = pick(candidates).i;
+      const chat = Math.random() < 0.45;
       s.offers[id] = {
+        chat,
+        topic: chat ? chatter.topic(npc, p.flirt) : undefined,
         npc,
         x,
         z,
         faceX: p.x,
         faceZ: p.z,
-        name: names[npc % names.length],
+        name: chatter.name(npc),
         kind: pick([0, 1, 2]),
         seq: ++serial,
         end: t + 10,
@@ -189,6 +330,9 @@
       k = String(barAt(p)),
       q = s.quests[id];
     const offer = s.offers[id];
+    if (["greet", "reply", "more", "bye"].includes(a.op))
+      return conversation(p, a, offer);
+    if (offer?.chat && (a.op === "accept" || a.op === "decline")) return;
     if (a.op === "accept" || a.op === "decline") {
       if (!offer?.ready || offer.seq !== a.seq || now() >= offer.end) return;
       delete s.offers[id];
@@ -448,8 +592,10 @@
       p = localPose(),
       v = s.served[id];
     const offer = s.offers[id];
-    const visitor = window.nightCrowd?.people[offer?.npc];
+    const visitor = actor(offer?.npc);
+    showChat(p, offer, visitor);
     $("walkup").hidden = !(
+      !offer?.chat &&
       offer?.ready &&
       visitor &&
       free(p) &&
@@ -605,6 +751,24 @@
     }
     act(op, { item });
     if (op === "talk" || op === "drop") $("shift").close();
+  };
+  $("greet").onclick = () => {
+    if (selected == null) return;
+    halt();
+    act("greet", { npc: selected });
+  };
+  $("smallTalk").onclick = (e) => {
+    const op = e.target.dataset.chat;
+    if (op && lastLine != null)
+      act(op, { seq: lastLine, choice: Number(e.target.dataset.choice) });
+  };
+  try {
+    $("flirt").checked = localStorage.getItem("clubroom.flirt") !== "off";
+  } catch {}
+  $("flirt").onchange = () => {
+    try {
+      localStorage.setItem("clubroom.flirt", $("flirt").checked ? "on" : "off");
+    } catch {}
   };
   $("walkup").onclick = (e) => {
     const op = e.target.dataset.reply,

@@ -30,7 +30,7 @@
       ><button id="moves">Moves +</button
       ><button id="perspective" title="Camera (V)">View · V</button>
       <div id="nearby">
-        <button id="useSpot" hidden></button
+        <button id="greet" hidden></button><button id="useSpot" hidden></button
         ><button id="drinkCup" hidden></button>
       </div>
       <output id="toast"></output>
@@ -437,6 +437,7 @@
         </select></label
       >
       <button id="nightShift">Night shift · Jobs & favors</button>
+      <label><input type="checkbox" id="flirt" checked /> Flirty NPC remarks</label>
       <button id="closet">Edit character</button>
       <label
         ><input id="occlusion" type="checkbox" checked /> Sound shading behind
@@ -447,7 +448,7 @@
         subs</label
       >
       <p>
-        V switches camera. E orders at a bar or takes a seat. G takes a sip.
+        T talks to someone nearby. V switches camera. E orders at a bar or takes a seat. G takes a sip.
         Walk to stand up.
       </p>
       <p id="guide">
@@ -625,11 +626,19 @@
       <p>Choose a drink and stay by the counter for the handoff.</p>
       <div id="drinkList"></div><button id="takeBar">Work the bar</button>
     </dialog>
-    <aside id="walkup" hidden>
+    <div id="smallTalk" hidden>
+      <strong id="speakerName"></strong>
+      <p id="chatLine" aria-live="polite"></p>
+      <button id="answer0" data-chat="reply" data-choice="0"></button>
+      <button id="answer1" data-chat="reply" data-choice="1"></button>
+      <div><button data-chat="more">What else?</button>
+      <button data-chat="bye">Later ×</button></div>
+    </div>
+    <div id="walkup" hidden>
       <p id="askText" aria-live="polite"></p>
       <button data-reply="accept">Help out</button>
       <button data-reply="decline">Not now</button>
-    </aside>
+    </div>
     <button id="taskHint" hidden></button>
     <dialog id="shift">
       <form method="dialog"><button style="float:right">Close ×</button></form>
@@ -638,6 +647,7 @@
       <output id="activityNote" aria-live="polite"></output>
     </dialog>
     <script src="social.js"></script>
+    <script src="chatter.js"></script>
     <script src="activities.js"></script>
   </body>
 </html>

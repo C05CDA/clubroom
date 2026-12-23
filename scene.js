@@ -873,8 +873,12 @@ function buildCrowd(r, count, paint) {
     const attending = world.update(still.matches ? 0 : time, blockers, visits);
     const id = blockers[0].id;
     const visit = night?.offers[id] || night?.quests[id];
-    const npc = world.people[visit?.npc];
+    const npc =
+      visit?.npc < 0
+        ? window.floorCast[-1 - visit.npc]
+        : world.people[visit?.npc];
     marker.visible = !!npc;
+    marker.material.color.setHex(visit?.chat ? 0x74ffed : 0xffcf56);
     if (npc)
       marker.position.set(
         npc.x,
@@ -1557,6 +1561,32 @@ function staff(r) {
   );
   crewBadge.position.set(0, 1.31, -0.202);
   guard.body.add(crewBadge);
+  // Negative IDs keep fixed cast members independent of the crowd slider.
+  const cast = [
+    mika,
+    sol,
+    guard,
+    ...clients,
+    ...line,
+    ...arrivals,
+    ...crew.map((c) => c.a),
+  ];
+  window.floorCast = cast.map(({ body }, i) => ({
+    i: -1 - i,
+    name:
+      ["Mika", "Sol", "Door staff"][i] ??
+      (i >= cast.length - crew.length ? "Bartender" : null),
+    bar: i >= cast.length - crew.length,
+    get x() {
+      return body.position.x;
+    },
+    get z() {
+      return body.position.z;
+    },
+    get activity() {
+      return body.visible ? "staff" : "away";
+    },
+  }));
   const seated = new Map();
   return (now, people, players, dt) => {
     const clock = still.matches ? 0 : now;

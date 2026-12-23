@@ -200,7 +200,7 @@
       e.target.matches("input,select")
     )
       return;
-    const el = { v: "perspective", e: "useSpot", g: "drinkCup" }[
+    const el = { t: "greet", v: "perspective", e: "useSpot", g: "drinkCup" }[
       e.key.toLowerCase()
     ];
     if (el && !$(el).hidden) $(el).click();

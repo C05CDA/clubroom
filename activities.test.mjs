@@ -21,6 +21,11 @@ const context = {
   r: { exit: [0, 20], bars: [{ counter: 2, side: 1, from: 1, to: 3 }] },
 };
 context.window = context;
+context.blocked = () => false;
+vm.runInNewContext(
+  readFileSync(new URL("./chatter.js", import.meta.url), "utf8"),
+  context,
+);
 vm.runInNewContext(
   readFileSync(new URL("./activities.js", import.meta.url), "utf8"),
   context,
@@ -76,7 +81,7 @@ console.log(
 );
 
 // A passing dancer may ask only after a quiet interval and a physical approach.
-random = 0;
+random = 0.5;
 context.activityPlayers = () => [guest];
 Object.assign(guest, { x: 0, z: 13, yaw: 0, drink: 0, busy: true });
 const dancer = { x: 2, z: 9, i: 0, activity: "dance" };
@@ -86,7 +91,7 @@ function advance(seconds) {
   tick();
 }
 advance(0);
-advance(190);
+advance(310);
 assert.equal(state.offers.visitor, undefined);
 guest.busy = false;
 advance(4);
@@ -104,17 +109,48 @@ assert.equal(state.offers.visitor, undefined);
 dancer.x = 3;
 advance(60);
 assert.equal(state.offers.visitor, undefined);
-advance(125);
+advance(245);
 const next = state.offers.visitor;
 Object.assign(dancer, { x: next.x, z: next.z });
 advance(1);
 run(guest, "accept", { seq: next.seq });
 assert.equal(state.quests.visitor.npc, 0);
-Object.assign(guest, game.target[0]);
+Object.assign(guest, game.target[1]);
 run(guest, "talk");
 Object.assign(guest, { x: 0, z: 13 });
 run(guest, "talk");
 assert.equal(state.score.visitor, 40);
 console.log(
   "Idle gate, arrival, decline, cooldown and walk-up hand-in passed.",
+);
+Object.assign(dancer, { x: 0, z: 11.5 });
+run(guest, "greet", { npc: 0 });
+const chat = state.offers.visitor;
+assert.ok(chat.chat);
+const rival = { ...guest, id: "other" };
+run(rival, "greet", { npc: 0 });
+assert.equal(state.offers.other, undefined);
+run(guest, "accept", { seq: chat.seq });
+assert.equal(state.quests.visitor, undefined);
+run(guest, "reply", { seq: chat.seq, choice: 1 });
+assert.equal(chat.choice, 1);
+const old = chat.topic;
+run(guest, "more", { seq: chat.seq });
+assert.notEqual(chat.topic, old);
+run(guest, "bye", { seq: chat.seq });
+assert.equal(state.offers.visitor, undefined);
+random = 0.1;
+dancer.x = 3;
+advance(320);
+const visit = state.offers.visitor;
+assert.ok(visit.chat);
+assert.ok(!context.chatter.cards[visit.topic][5]);
+Object.assign(dancer, { x: visit.x, z: visit.z });
+advance(1);
+assert.ok(visit.ready);
+advance(19);
+assert.equal(state.offers.visitor, undefined);
+assert.equal(state.quests.visitor, undefined);
+console.log(
+  "Dialogue branches, exclusive chats, unprompted chat and expiry passed.",
 );
