@@ -10,22 +10,32 @@ function analyze(levels) {
   let lag = 50,
     best = 0;
   const limit = Math.min(n, 18000);
-  for (let d = 33; d <= 85; d++) {
-    let score = 0;
-    for (let i = d; i < limit; i++) score += onset[i] * onset[i - d];
-    if (score > best) {
-      best = score;
-      lag = d;
-    }
-  }
+  // Fold onsets onto fractional beat grids. Normalize by the square root
+  // of the beat count so both missing and superfluous beats cost points.
   let offset = 0;
-  best = 0;
-  for (let j = 0; j < lag; j++) {
-    let score = 0;
-    for (let i = j; i < limit; i += lag) score += onset[i];
-    if (score > best) {
-      best = score;
-      offset = j;
+  const bins = new Float64Array(96);
+  for (let tenth = 700; tenth <= 1900; tenth++) {
+    const period = 60000 / tenth,
+      count = Math.round(period);
+    bins.fill(0);
+    for (let i = 0; i < limit; i++) {
+      if (!onset[i]) continue;
+      const phase = ((i % period) * count) / period,
+        j = Math.floor(phase);
+      bins[j] += onset[i] * (1 - phase + j);
+      bins[(j + 1) % count] += onset[i] * (phase - j);
+    }
+    for (let j = 0; j < count; j++) {
+      const score =
+        (bins[j] +
+          0.65 * (bins[(j + 1) % count] + bins[(j + count - 1) % count])) *
+        Math.sqrt(period) *
+        (tenth % 10 === 0 ? 1.008 : 1);
+      if (score > best) {
+        best = score;
+        lag = period;
+        offset = (j * period) / count;
+      }
     }
   }
   const mean = (a, b) => (sum[b] - sum[a]) / (b - a);
@@ -42,7 +52,9 @@ function analyze(levels) {
     }
   }
   // Anchor bar one to a strong return when available.
-  if (drops.length) offset = Math.round(drops[0] * 100) % (lag * 4);
+  if (drops.length)
+    offset +=
+      (((Math.round((drops[0] * 100 - offset) / lag) % 4) + 4) % 4) * lag;
   return {
     period: lag / 100,
     offset: offset / 100,

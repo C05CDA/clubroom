@@ -1,4 +1,6 @@
-let field,
+let doorFilter,
+  doorGain,
+  field,
   worker,
   busy = false,
   pending,
@@ -60,7 +62,17 @@ async function init() {
   processed = level(+!bypass);
   original.connect(master);
   window.roomMonitor = level(1);
-  processed.connect(window.roomMonitor).connect(master);
+  doorFilter = biquad("lowpass", 20000);
+  doorGain = level();
+  const local = level(1);
+  window.directRoom = level(1);
+  processed
+    .connect(window.directRoom)
+    .connect(local)
+    .connect(window.roomMonitor)
+    .connect(master);
+  processed.connect(doorFilter).connect(doorGain).connect(local);
+
   bass = biquad("lowshelf", 130);
   treble = biquad("highshelf", 3500);
   filter = biquad("peaking", 370, 1.35);
@@ -141,6 +153,20 @@ function applyHeadphones() {
   });
 }
 function spatialize(span, sy, sz, y, distance) {
+  const hall = r.hall || r.d;
+  const ramp = (t) => clamp(t, 0, 1);
+  const bar = r.hall ? ramp((z - 21) / 2) : 0;
+  const entry = bar * ramp((z - 29) / 1.8);
+  const tile = entry * ramp((-x - 2) / 1.6);
+  const shadow = bar * ramp((Math.abs(x) - 1.8) / 4);
+  // A parallel dry route keeps the original response on the dance floor.
+  const loss = bar * 5 + shadow * 4 + entry * 6 + tile * 5;
+  target(window.directRoom.gain, 1 - bar);
+  target(doorGain.gain, bar * 10 ** (-loss / 20));
+  target(
+    doorFilter.frequency,
+    6200 * Math.exp(-shadow * 0.94 - entry * 1.14 - tile * 1.05),
+  );
   const mono = false,
     cube = false,
     main = false,
@@ -160,7 +186,7 @@ function spatialize(span, sy, sz, y, distance) {
   // Axial modes. Both source and receiver coupling change with position.
   const axes = [
     [r.w, x + r.w / 2, r.w / 2 - span],
-    [r.d, z, sz],
+    [hall, z, sz],
     [r.h, y, sy],
   ];
   axisFilters.forEach((f, i) => {
@@ -193,8 +219,16 @@ function spatialize(span, sy, sz, y, distance) {
     (subDistance + 0.74) / 343,
     ctx.currentTime,
   );
-  const rt = r.rt * (1 - 0.46 * people);
-  const size = clamp(r.d * 0.0022, 0.005, 0.051);
+  const rt =
+    r.rt * (1 - 0.46 * people) * (1 - bar) +
+    bar * 0.53 -
+    entry * 0.15 +
+    tile * 0.68;
+  const size = clamp(
+    hall * 0.0022 * (1 - 0.5 * bar - 0.16 * tile),
+    0.005,
+    0.051,
+  );
   const decay = Math.min(0.94, Math.pow(0.001, (size * 1.35) / rt));
   fx.port.postMessage([
     Math.round(size * 48000),
@@ -217,7 +251,7 @@ function spatialize(span, sy, sz, y, distance) {
   );
   pending = {
     mix,
-    r,
+    r: { ...r, d: hall },
     x,
     y,
     z,

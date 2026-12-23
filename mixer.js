@@ -25,6 +25,8 @@ function makeDeck(id) {
   box.innerHTML = `<div class="deckHead"><b>${id}</b><strong id="${id}Name">Empty deck</strong><button id="${id}Load">+ Load</button><input id="${id}File" type="file" accept="audio/*" hidden></div>
  <div class="scopeLine"><canvas width="640" height="62" id="${id}Wave"></canvas><input id="${id}Seek" aria-label="Seek deck ${id}" type="range" max="1000" value="0"></div>
  <div class="spread"><output id="${id}Time"></output><output id="${id}Bpm"></output></div>
+ <canvas class="beats" id="${id}Grid" width="640" height="42"></canvas>
+ <div class="gridKeys">${["÷2", "×2", "Beat here", "Sync"].map((k, i) => `<button id="${id + ["Half", "Double", "Anchor", "Sync"][i]}" data-midi="${id} · ${k}">${k}</button>`).join("")}<output id="${id}Delta"></output></div>
  <div class="deckKeys">${["Play", "Cue", "Set", "Phones", "Match"].map((k) => `<button id="${id + k}" data-midi="${id} · ${k}">${k}</button>`).join("")}</div>
  <div class="channel">${range(id + "Low", "Low", -24, 9, 0)}${range(id + "Mid", "Mid", -24, 9, 0)}${range(id + "High", "High", -24, 9, 0)}${range(id + "Level", "Level", 0, 100, 100)}</div>
  <div class="rate"><button id="${id}Back" data-midi="${id} · Nudge back" title="Back 25 ms">−25</button>${range(id + "Tempo", "Tempo", -20, 20, 0, 0.1)}<button id="${id}Ahead" data-midi="${id} · Nudge forward" title="Forward 25 ms">+25</button></div>`;
@@ -54,25 +56,39 @@ function makeDeck(id) {
       const length = d.clip.duration;
       seekDeck(d, ((position(d) + delta + length) % length) / length);
     };
-  $(id + "Match").onclick = () => {
-    const other = decks.find((v) => v !== d);
-    if (!d.score || !other.score)
-      return note("Load both tracks and wait for BPM analysis");
-    const percent =
-      100 * ((d.score.period * other.rate) / other.score.period - 1);
-    $(id + "Tempo").value = percent;
-    channel(d);
-    note(
-      Math.abs(percent) > 20
-        ? "Outside ±20% tempo range"
-        : "Tempo matched • align the beats by ear",
-    );
+  for (const [key, factor] of [
+    ["Double", 0.5],
+    ["Half", 2],
+    ["Anchor", 1],
+  ]) {
+    $(id + key).onclick = () => {
+      if (!d.score) return;
+      unlock();
+      if (factor === 1) d.score.offset = position(d);
+      else d.score.period = clamp(d.score.period * factor, 0.15, 2);
+      note(id + " • Beat grid adjusted");
+    };
+  }
+  $(id + "Match").onclick = () => matchBeat(d, false);
+  $(id + "Sync").onclick = () => {
+    if (d.locked) {
+      unlock();
+      note("Sync off");
+      return;
+    }
+    matchBeat(d, true);
   };
   box.querySelectorAll("input[data-midi]").forEach((input) => {
-    input.oninput = () => channel(d);
+    input.oninput = () => {
+      if (input.id === id + "Tempo") {
+        unlock();
+        d.exact = null;
+      }
+      channel(d);
+    };
     input.ondblclick = () => {
       input.value = input.defaultValue;
-      channel(d);
+      input.oninput();
     };
   });
   channel(d);
@@ -96,6 +112,8 @@ function channel(d) {
     $(d.id + k + "Val").textContent =
       v + (k === "Level" || k === "Tempo" ? "%" : " dB");
     if (k === "Tempo") {
+      if (d.exact != null && +$(d.id + "Tempo").value === d.slider) continue;
+      d.exact = null;
       if (d.node) {
         d.offset = position(d, false);
         d.started = ctx.currentTime;
@@ -104,6 +122,77 @@ function channel(d) {
       if (d.node) d.node.playbackRate.value = d.rate;
     } else if (d[k]) target(d[k].gain, k === "Level" ? v / 100 : v);
   }
+}
+function unlock() {
+  for (const d of decks) {
+    d.locked = false;
+    $(d.id + "Sync").classList.remove("lit");
+  }
+}
+function phase(d, at) {
+  return (position(d, true, at) - d.score.offset) / d.score.period;
+}
+function difference(d, ref, at = ctx?.currentTime) {
+  const delta = phase(d, at) - phase(ref, at);
+  return delta - Math.round(delta);
+}
+function align(d, ref, at) {
+  const length = d.clip.duration;
+  let t = position(d, true, at) - difference(d, ref, at) * d.score.period;
+  if (t < 0) t += d.score.period;
+  if (t >= length) t -= d.score.period;
+  d.offset = Math.max(0, t);
+}
+function matchBeat(d, sync) {
+  const ref = decks.find((v) => v !== d);
+  if (!ref.score || !d.score) return note("Analyze both decks first");
+  const rate = (d.score.period * ref.rate) / ref.score.period;
+  if (rate < 0.799999 || rate > 1.200001)
+    return note("Outside ±20% • check ×2 or ÷2");
+  unlock();
+  const playing = !!d.node;
+  pauseDeck(d);
+  const slider = $(d.id + "Tempo");
+  slider.value = (rate - 1) * 100;
+  d.slider = +slider.value;
+  d.exact = d.rate = rate;
+  channel(d);
+  d.locked = sync;
+  $(d.id + "Sync").classList.toggle("lit", sync);
+  if (playing) startDeck(d);
+  note(
+    sync
+      ? d.id + " synced to " + ref.id + " • manual edits release sync"
+      : "Tempo matched",
+  );
+}
+function beatGrid(d) {
+  const g = $(d.id + "Grid").getContext("2d"),
+    ref = decks.find((v) => v !== d);
+  g.clearRect(0, 0, 640, 42);
+  const out = $(d.id + "Delta");
+  out.textContent = "";
+  if (!d.score) return;
+  const beat = phase(d);
+  for (let i = Math.floor(beat) - 4; i <= beat + 5; i++) {
+    const px = 320 + (i - beat) * 80;
+    g.fillStyle = i % 4 ? "#637891" : "#fff";
+    g.fillRect(px, 0, i % 4 ? 2 : 4, 42);
+  }
+  g.fillStyle = d.id === "A" ? "#49efd6" : "#fc8bbd";
+  for (let i = 0; i < 640; i += 2) {
+    const level =
+      d.score.levels[
+        Math.round(100 * (position(d) + ((i - 320) * d.score.period) / 80))
+      ] || 0;
+    g.fillRect(i, 42, 2, -Math.min(40, level * 90));
+  }
+  g.fillStyle = "#ffcc73";
+  g.fillRect(319, 0, 4, 42);
+  if (ref.score)
+    out.textContent =
+      Math.round(((difference(d, ref) * d.score.period) / d.rate) * 1000) +
+      " ms";
 }
 function weight(d) {
   const t = +$("cross").value / 100;
@@ -177,9 +266,9 @@ function monitor(d) {
   );
   $("monitorText").textContent = d ? "Phones • " + d.id : "Room • live";
 }
-function position(d, wrap = true) {
+function position(d, wrap = true, at = ctx?.currentTime) {
   if (!d.clip) return 0;
-  const t = d.offset + (d.node ? (ctx.currentTime - d.started) * d.rate : 0);
+  const t = d.offset + (d.node ? Math.max(0, at - d.started) * d.rate : 0);
   return wrap ? t % d.clip.duration : t;
 }
 function syncTransport() {
@@ -207,8 +296,13 @@ function startDeck(d) {
   d.node.loop = true;
   d.node.playbackRate.value = d.rate;
   d.node.connect(d.Low);
-  d.started = ctx.currentTime;
-  d.node.start(0, d.offset % d.clip.duration);
+  d.started = ctx.currentTime + (d.locked ? 0.008 : 0);
+  if (d.locked) {
+    const ref = decks.find((v) => v !== d);
+    // Compute the reference phase at the scheduled Web Audio start time.
+    align(d, ref, d.started);
+  }
+  d.node.start(d.started, d.offset % d.clip.duration);
   syncTransport();
 }
 async function toggle(d) {
@@ -219,6 +313,7 @@ async function toggle(d) {
 }
 function seekDeck(d, fraction) {
   if (!d.clip) return;
+  unlock();
   const resume = !!d.node;
   pauseDeck(d);
   d.offset = fraction * d.clip.duration;
@@ -226,6 +321,8 @@ function seekDeck(d, fraction) {
 }
 function assign(d, clip, name) {
   pauseDeck(d);
+  unlock();
+  d.exact = null;
   d.clip = clip;
   d.resume = false;
   d.cue = d.offset = 0;
@@ -280,6 +377,16 @@ function scope(canvas, d, fraction) {
 }
 function draw() {
   if (!DJ) return;
+  // Loop lengths need not contain an integer number of beats. Re-anchor
+  // the follower only across a discontinuity, never on every audio frame.
+  const follower = decks.find((d) => d.locked);
+  if (follower && decks.every((d) => d.node)) {
+    const ref = decks.find((d) => d !== follower);
+    if (Math.abs(difference(follower, ref)) > 0.025) {
+      pauseDeck(follower);
+      startDeck(follower);
+    }
+  }
   const lead = leadDeck();
   $("name").textContent = lead.name;
   $("type").textContent =
@@ -298,6 +405,7 @@ function draw() {
           ? "Analyzing…"
           : "— BPM";
       $(d.id + "Seek").value = p * 1000;
+      beatGrid(d);
       scope($(d.id + "Wave"), d, p);
     }
   } else {
@@ -312,6 +420,7 @@ function draw() {
 function booth(show) {
   if (!DJ) return;
   halt();
+  document.body.classList.toggle("mixing", show);
   inBooth = show;
   window.atDecks = show;
   $("console").hidden = !show;

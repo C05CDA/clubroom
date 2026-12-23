@@ -59,20 +59,55 @@
       : "Flash settings";
   }
   reduceMotion.addEventListener("change", permissions);
+  const styles = ["bounce", "shuffle", "pump"],
+    reactions = ["👋", "🔥", "❤️", "🙌"];
+  let style = styles[0],
+    reaction = "",
+    timer;
+  window.perform = (action) => {
+    if (styles.includes(action)) {
+      style = action;
+      dancing = false;
+      $("dance").onclick();
+    } else if (reactions.includes(action)) {
+      reaction = action;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        reaction = "";
+        $("toast").textContent = "";
+      }, 3000);
+    }
+    $("toast").textContent = reaction;
+  };
   function pose(id, v) {
     if (!v || ![v.x, v.z, v.yaw].every(Number.isFinite)) return;
     return {
       id,
       name: validName(v.name) || "Guest",
       x: clamp(v.x, -8.28, 8.28),
-      z: id === hostId && v.booth ? 1.04 : clamp(v.z, 3.6, 26.46),
+      z:
+        id === hostId && v.booth
+          ? 1.04
+          : clamp(v.z, 3.6, window.venueKey === "relay" ? 39.2 : 26.46),
       booth: id === hostId && !!v.booth,
       yaw: clamp(v.yaw, -Math.PI, Math.PI),
       dance: !!v.dance,
+      style: styles.includes(v.style) ? v.style : styles[0],
+      reaction: reactions.includes(v.reaction) ? v.reaction : "",
     };
   }
   function self() {
-    return { id: me, x, z, yaw, dance: dancing, booth: !!window.atDecks, name };
+    return {
+      id: me,
+      x,
+      z,
+      yaw,
+      dance: dancing,
+      style,
+      reaction,
+      booth: !!window.atDecks,
+      name,
+    };
   }
   function renderRoster() {
     $("list").replaceChildren();
@@ -103,8 +138,9 @@
   $("leave").onclick = () => location.assign(location.pathname + "?solo");
   $("dance").onclick = () => {
     dancing = !dancing;
+    if (!reaction) $("toast").textContent = "";
     $("dance").setAttribute("aria-pressed", dancing);
-    $("dance").textContent = dancing ? "Dancing ♫" : "Dance ♫";
+    $("dance").textContent = dancing ? style + " ♫" : "Dance ♫";
   };
   $("alias").value = name;
   $("connect").onclick = () => $("party").showModal();
@@ -158,6 +194,7 @@
     const cue = onAir ? showState() : {};
     delete cue.flash;
     const packet = {
+      venue: window.venueKey,
       players,
       operator,
       lights: lights(),
@@ -244,6 +281,7 @@
   }
   function receive(packet) {
     if (!packet || !Array.isArray(packet.players)) return;
+    window.switchClub?.(packet.venue);
     if (operator !== packet.operator) {
       operator = packet.operator;
       permissions();

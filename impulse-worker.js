@@ -106,7 +106,43 @@ function calculate(state, hrir) {
       mark(n, 320);
     }
 
-    path(sx, sy, sz, 1, 1, 0);
+    // Route the directional field through successive openings. Above the
+    // crossover, the last opening acts as the apparent source in each room.
+    const bar = r.hall ? clip((z - 21) / 2, 0, 1) : 0;
+    if (bar) {
+      const entry = clip((z - 29) / 1.8, 0, 1),
+        wc = entry * clip((-x - 2) / 1.6, 0, 1);
+      let travel = Math.hypot(sx, sy - 2, 21 - sz);
+      for (const [a, c, mix, leg] of [
+        [0, 21, bar * (1 - entry), 0],
+        [4.5, 29, bar * (entry - wc), Math.hypot(4.5, 8)],
+        [-2, 34, wc, Math.hypot(6.5, 5)],
+      ]) {
+        travel += leg;
+        const level = mix * (ref / (travel + Math.hypot(x - a, z - c))) ** 0.67;
+        // Compensate for path() using the last leg for geometric spreading.
+        const tap = (b, g) =>
+          path(
+            a,
+            b,
+            c,
+            (level * g) /
+              Math.min(
+                1.48,
+                ((ref + 0.32) / (Math.hypot(a - x, b - y, c - z) + 0.32)) **
+                  0.67,
+              ),
+            1,
+            0,
+            travel,
+          );
+        tap(2, 1);
+        tap(-2, 0.46);
+        tap(4.8, 0.38);
+      }
+      if (bar === 1) continue;
+    }
+    path(sx, sy, sz, 1 - bar, 1, 0);
     const mirrors = [
       [-r.w - sx, sy, sz, 0],
       [r.w - sx, sy, sz, 0],
@@ -115,7 +151,7 @@ function calculate(state, hrir) {
       [sx, -sy, sz, 3],
       [sx, 2 * r.h - sy, sz, 4],
     ];
-    const crowd = 1 - people * 0.53;
+    const crowd = (1 - people * 0.53) * (1 - bar);
     for (let i = 0; i < 6; i++) {
       const [a, b, c, k] = mirrors[i];
       const [amp, hf] = surfaces[k];

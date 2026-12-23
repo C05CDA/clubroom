@@ -1,0 +1,318 @@
+body {
+  display: block;
+  overflow: hidden;
+  height: 100dvh;
+  --glass: #101022e6;
+  --mint: #78ffe4;
+}
+main {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+#badge,
+#session,
+#actions,
+footer,
+#clubControls,
+aside {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--glass);
+  border: 1px solid #9891d052;
+  box-shadow: 0 6px 22px #05031360;
+  backdrop-filter: blur(8px);
+  padding: 6px;
+}
+#badge {
+  left: 16px;
+  top: 16px;
+  padding-right: 16px;
+  border-left: 3px solid var(--mint);
+  gap: 12px;
+}
+#badge b,
+#network {
+  display: block;
+  font: bold 12px monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#network {
+  font-size: 10px;
+  margin-top: 3px;
+  letter-spacing: 0;
+}
+#session {
+  right: 16px;
+  top: 16px;
+  overflow: visible;
+}
+#session button,
+#badge button,
+#actions button,
+#clubControls button,
+#clubControls select {
+  font: bold 12px monospace;
+  letter-spacing: 0;
+  padding: 0 13px;
+  height: 36px;
+  margin: 0;
+  text-transform: uppercase;
+}
+#session #full,
+#menu {
+  font-size: 22px;
+  padding: 0;
+  width: 38px;
+}
+#session #booth {
+  color: #ffc580;
+}
+aside {
+  display: block;
+  bottom: 90px;
+  right: 16px;
+  padding: 8px;
+}
+#map {
+  width: 142px;
+  height: 100px;
+  display: block;
+}
+#clubControls {
+  top: 78px;
+  bottom: auto;
+  left: 16px;
+  font-size: 0;
+  gap: 0;
+  letter-spacing: 0;
+}
+#clubControls select,
+#clubControls button {
+  width: auto;
+  font-size: 10px;
+  height: 30px;
+}
+#actions {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 90px;
+}
+#toast {
+  position: absolute;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: bold 20px monospace;
+  text-shadow: 1px 2px 6px black;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+footer {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(780px, 96vw);
+  gap: 14px;
+  padding: 8px 12px;
+  flex-wrap: nowrap;
+}
+footer #timeline {
+  min-width: 0;
+}
+footer #play {
+  width: 40px;
+  height: 40px;
+}
+#gameMenu article {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  background: none;
+  padding: 10px 0;
+  box-shadow: none;
+}
+#gameMenu article > div {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  grid-column: auto;
+}
+#gameMenu .tools {
+  display: flex;
+  gap: 12px;
+}
+#gameMenu p {
+  line-height: 1.55;
+}
+#steps,
+#emotes,
+.gridKeys {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#steps button {
+  text-transform: capitalize;
+}
+#emotes button {
+  font-size: 24px;
+}
+.mixing #actions,
+.immersive #actions,
+.immersive #badge,
+.immersive footer,
+.immersive aside,
+.immersive #clubControls,
+.immersive #session button:not(#full) {
+  display: none;
+}
+.mixing main {
+  bottom: min(60dvh, 490px);
+}
+#console {
+  position: fixed;
+  inset: auto 0 0;
+  max-height: 60dvh;
+  overflow: auto;
+  z-index: 4;
+}
+.beats {
+  width: 100%;
+  height: 26px;
+  display: block;
+  background: #0d0e1e;
+  margin: 4px 0;
+}
+.gridKeys output {
+  margin-left: auto;
+  color: var(--mint);
+}
+#stick {
+  bottom: 115px;
+}
+@media (max-width: 850px) {
+  #session,
+  #badge,
+  #actions,
+  #clubControls {
+    padding: 3px;
+    gap: 3px;
+  }
+  #session {
+    top: 6px;
+    right: 6px;
+    min-height: 0;
+  }
+  #badge {
+    top: 6px;
+    left: 6px;
+  }
+  #badge b {
+    font-size: 10px;
+  }
+  #network {
+    font-size: 9px;
+  }
+  #session button,
+  #actions button,
+  #clubControls button,
+  #clubControls select {
+    padding: 0 6px;
+    font-size: 10px;
+    height: 32px;
+  }
+  #session #full,
+  #menu {
+    width: 30px;
+    height: 32px;
+  }
+  #clubControls {
+    top: 54px;
+    left: 6px;
+  }
+  aside {
+    bottom: 76px;
+    right: 6px;
+    display: block;
+  }
+  #map {
+    width: 98px;
+    height: 70px;
+  }
+  footer {
+    gap: 7px;
+    padding: 5px;
+    bottom: 6px;
+  }
+  footer #timeline,
+  footer #meter {
+    display: none;
+  }
+  footer #volume {
+    width: 20%;
+    margin-left: auto;
+  }
+  footer #upload {
+    font-size: 10px;
+    padding: 6px;
+  }
+  #actions {
+    bottom: 74px;
+  }
+  #stick {
+    left: 10px;
+    bottom: 126px;
+  }
+}
+@media (max-width: 530px) {
+  #session {
+    top: 52px;
+  }
+  #clubControls {
+    top: 98px;
+  }
+  #badge {
+    max-width: 95vw;
+  }
+  aside {
+    bottom: 126px;
+  }
+}
+@media (max-height: 500px) {
+  aside {
+    display: none;
+  }
+  #actions {
+    bottom: 70px;
+  }
+}
+body.mixing {
+  display: flex;
+}
+body.mixing main {
+  position: relative;
+  bottom: auto;
+  flex: 1;
+}
+body.mixing #console {
+  position: relative;
+  flex: none;
+}
+@media (max-width: 850px) {
+  footer #volume {
+    display: flex;
+    width: 23%;
+  }
+  footer #vol {
+    width: 100%;
+    min-width: 0;
+  }
+  footer #volume svg {
+    display: none;
+  }
+}

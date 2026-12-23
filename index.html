@@ -6,44 +6,27 @@
     <title>Clubroom • Live dance floor</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="game.css" />
   </head>
   <body>
-    <header>
-      <strong
-        ><svg
-          width="35"
-          height="32"
-          viewBox="0 0 35 32"
-          stroke="currentColor"
-          stroke-width="3"
-          stroke-linecap="round"
-        >
-          <path d="M3 13v8M10 7v19M17 3v26M24 7v16M31 11v6" /></svg
-        >Clubroom</strong
-      >
-      <div class="tools">
-        <button id="sound" aria-label="Audio settings">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-          >
-            <path d="M5 2v20M12 2v20M19 2v20" />
-            <path stroke-width="5" d="M5 6v5M12 14v5M19 5v5" /></svg
-          ><span>Audio</span></button
-        ><button id="help">How to use &nbsp; ⓘ</button>
+    <div id="badge">
+      <button id="menu" aria-label="Game menu">☰</button>
+      <div>
+        <b id="place">Clubroom</b><span id="network" role="status">Solo</span>
       </div>
-    </header>
-    <nav id="session">
+    </div>
+    <div id="session">
       <button id="connect">Host party</button
       ><button id="invite" hidden>Copy invite</button
-      ><button id="booth">DJ booth</button><button id="roster">Floor · 1</button
-      ><button id="dance" aria-pressed="false">Dance ♫</button
-      ><span id="network" role="status">Solo</span>
-    </nav>
+      ><button id="roster">Floor · 1</button><button id="booth">DJ booth</button
+      ><button id="full" title="Fullscreen (F)" aria-label="Fullscreen">
+        ⛶
+      </button>
+    </div>
+    <div id="actions">
+      <button id="dance" aria-pressed="false">Dance ♫</button
+      ><button id="moves">Moves +</button><output id="toast"></output>
+    </div>
     <main>
       <button hidden id="stopCamera">● Stop tracking</button>
       <canvas
@@ -108,37 +91,6 @@
         <div class="deck" id="deckB"></div>
       </div>
     </div>
-    <article>
-      <div>
-        <small>Listening position</small>
-        <div class="row">
-          <button id="prev" aria-label="Previous position">←</button
-          ><select id="seat" aria-label="Position"></select
-          ><button id="next" aria-label="Next position">→</button>
-        </div>
-      </div>
-      <div>
-        <small id="param">NPC crowd</small>
-        <div class="row">
-          <input id="crowd" type="range" value="67" aria-label="Crowd" /><output
-            id="people"
-          ></output>
-        </div>
-      </div>
-      <div>
-        <small>Head angle</small>
-        <div class="row">
-          <input
-            id="yaw"
-            type="range"
-            min="-180"
-            max="180"
-            value="0"
-            aria-label="Head angle"
-          /><button id="reset" title="Reset view and position">Reset</button>
-        </div>
-      </div>
-    </article>
     <footer>
       <button id="play" aria-label="Play">▶︎</button>
       <div id="track">
@@ -296,6 +248,88 @@
         >Recording and EQ credits ↗</a
       >
     </dialog>
+    <dialog id="gameMenu">
+      <form method="dialog">
+        <button style="float: right">Resume ×</button>
+      </form>
+      <h2>Clubroom</h2>
+      <label
+        >Venue
+        <select id="venue">
+          <option value="pulse">01 / Pulse</option>
+          <option value="relay">02 / Relay</option>
+        </select></label
+      >
+      <p id="guide">
+        Host controls the venue. In Relay, walk past the back of the dance floor
+        to find the bar, entrance and washroom.
+      </p>
+      <article>
+        <div>
+          <small>Listening position</small>
+          <div class="row">
+            <button id="prev" aria-label="Previous position">←</button
+            ><select id="seat" aria-label="Position"></select
+            ><button id="next" aria-label="Next position">→</button>
+          </div>
+        </div>
+        <div>
+          <small id="param">NPC crowd</small>
+          <div class="row">
+            <input
+              id="crowd"
+              type="range"
+              value="67"
+              aria-label="Crowd"
+            /><output id="people"></output>
+          </div>
+        </div>
+        <div>
+          <small>Head angle</small>
+          <div class="row">
+            <input
+              id="yaw"
+              type="range"
+              min="-180"
+              max="180"
+              value="0"
+              aria-label="Head angle"
+            /><button id="reset" title="Reset view and position">Reset</button>
+          </div>
+        </div>
+      </article>
+      <div class="tools">
+        <button id="sound" aria-label="Audio settings">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M5 2v20M12 2v20M19 2v20" />
+            <path stroke-width="5" d="M5 6v5M12 14v5M19 5v5" /></svg
+          ><span>Audio</span></button
+        ><button id="help">How to use &nbsp; ⓘ</button>
+      </div>
+      <p>
+        WASD · Walk &nbsp; Shift · Sprint &nbsp; Drag · Look<br />F · Fullscreen
+        &nbsp; M · Menu &nbsp; 1–3 · Dance &nbsp; 4–7 · React
+      </p>
+      <p>
+        In the booth, Sync aligns a deck to the other deck’s beat and tempo. Use
+        ×2 or ÷2 to correct BPM, or pause on a kick and press Beat here to set
+        the grid. Match adjusts tempo alone.
+      </p>
+    </dialog>
+    <dialog id="gestures">
+      <form method="dialog"><button style="float: right">Close ×</button></form>
+      <h2>Moves</h2>
+      <div id="steps"></div>
+      <h3>Reactions</h3>
+      <div id="emotes"></div>
+    </dialog>
     <script src="audio.js"></script>
     <script src="signals.js"></script>
     <script src="app.js"></script>
@@ -337,5 +371,6 @@
     <script src="desk.js"></script>
     <script src="mixer.js"></script>
     <script src="party.js"></script>
+    <script src="game.js"></script>
   </body>
 </html>

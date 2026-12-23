@@ -73,6 +73,13 @@ const envelope = Float32Array.from(
 );
 sandbox.onmessage({ data: envelope });
 assert.equal(result.period, 0.5);
+for (const bpm of [80, 128, 145, 160, 174]) {
+  const clicks = new Float32Array(9000);
+  for (let i = 0; i < 200; i++) clicks[Math.round(17 + (i * 6000) / bpm)] = 1;
+  const beat = sandbox.analyze(clicks);
+  assert(Math.abs(60 / beat.period - bpm) < 0.11, String(60 / beat.period));
+  assert(Math.abs((beat.offset % beat.period) - 0.17) < 0.015);
+}
 assert(result.drops.some((t) => Math.abs(t - 12) < 0.1));
 sandbox.onmessage({ data: new Float32Array(400) });
 assert.equal(result.drops.length, 0);

@@ -27,7 +27,7 @@ const clamp = (v, l, h) => Math.max(l, Math.min(v, h));
 const rad = Math.PI / 180;
 r = {
   id: "club",
-  name: "Clubroom",
+  name: "Pulse",
   w: 18,
   d: 27,
   h: 7,
@@ -42,16 +42,76 @@ r = {
   seats: [
     ["Dance floor", 0, 12],
     ["Front row", 1, 5],
-    ["By the bar", -7.5, 20],
+    ["Left wall", -7.5, 20],
     ["Back wall", 0, 25],
   ],
 };
+const clubs = {
+  pulse: r,
+  relay: {
+    ...r,
+    name: "Relay",
+    d: 40,
+    hall: 21,
+    rt: 1.16,
+    reflect: 0.57,
+    low: 6,
+    seats: [
+      ["Dance floor", 0, 12],
+      ["Front row", 1, 5],
+      ["Bar", -3, 25],
+      ["Entrance", 4, 37],
+      ["Washroom", -5, 34],
+    ],
+    // Bounds in metres, shared by renderer, map and collision detection.
+    walls: [
+      [-9, -1.8, 20.86, 21.14],
+      [1.8, 9, 20.86, 21.14],
+      [-9, 3, 28.86, 29.14],
+      [6, 9, 28.86, 29.14],
+      [-2.14, -1.86, 29, 33],
+      [-2.14, -1.86, 35, 40],
+    ],
+    furniture: [
+      [-9, -5.6, 22, 28],
+      [7, 9, 22, 28],
+      [-9, -2, 37.6, 40],
+      [-9, -3, 29, 30],
+      [7, 9, 31, 37],
+    ],
+  },
+};
+window.venueKey = "pulse";
+window.switchClub = (key) => {
+  if (!Object.hasOwn(clubs, key) || key === window.venueKey) return;
+  window.venueKey = key;
+  r = clubs[key];
+  $("venue").value = key;
+  select();
+  if (inBooth) booth(true);
+  else if (window.guestMode) move(Math.random() * 4 - 2, 9 + Math.random() * 5);
+};
+function blocked(a, b) {
+  return (
+    r.walls &&
+    [...r.walls, ...r.furniture].some(
+      ([l, h, f, t]) =>
+        a > l - 0.32 && a < h + 0.32 && b > f - 0.32 && b < t + 0.32,
+    )
+  );
+}
+function area() {
+  if (inBooth) return "DJ booth";
+  if (!r.hall || z < 21) return "Dance floor";
+  return z < 29 ? "Bar" : x < -2 ? "Washroom" : "Entrance";
+}
 function speaker() {
   return [r.span, r.sy, r.sz];
 }
 function update() {
   const [span, sy, sz] = speaker();
   const y = inBooth ? 2.77 : 1.67;
+  $("place").textContent = r.name + " / " + area();
   look(x, y, z, yaw, pitch);
   $("deg").textContent = Math.round(yaw / rad) + "°";
   $("yaw").value = yaw / rad;
@@ -76,6 +136,16 @@ function drawMap() {
     m.moveTo(2, i * 39 + 2);
     m.lineTo(338, i * 39 + 2);
     m.stroke();
+  }
+  if (r.walls) {
+    m.fillStyle = "#ffbb77";
+    for (const [a, b, c, d] of [...r.walls, ...r.furniture])
+      m.fillRect(
+        170 + (a * 336) / r.w,
+        2 + (c * 234) / r.d,
+        ((b - a) * 336) / r.w,
+        Math.max(3, ((d - c) * 234) / r.d),
+      );
   }
   speakerMap(m, span, sy, sz);
   window.drawGuests?.(m);
@@ -104,11 +174,12 @@ function choose(n, instant = false) {
   vx = vz = 0;
   const [, a, b] = r.seats[seat];
   destination = null;
-  if (instant || reduceMotion.matches) {
+  if (instant || r.hall || reduceMotion.matches) {
     x = a;
     z = b;
   } else destination = [a, b];
-  yaw = pitch = 0;
+  pitch = 0;
+  yaw = r.hall && seat === 2 ? -Math.PI / 2 : 0;
   update();
 }
 function select() {
@@ -141,8 +212,8 @@ $("yaw").oninput = (e) => {
 };
 function move(a, b, manual = true) {
   if (inBooth) return;
-  x = clamp(a, -r.w * 0.46, r.w * 0.46);
-  z = clamp(b, r.sz + 0.6, r.d * 0.98);
+  if (!blocked(a, z)) x = clamp(a, -r.w * 0.46, r.w * 0.46);
+  if (!blocked(x, b)) z = clamp(b, r.sz + 0.6, r.d * 0.98);
 
   if (manual) $("seat").value = -1;
   update();
@@ -166,7 +237,14 @@ for (const el of [$("map"), $("view")]) {
       destination[0] = clamp(destination[0], -r.w * 0.46, r.w * 0.46);
 
       $("seat").value = -1;
-      if (reduceMotion.matches) {
+      if (r.hall) {
+        if (!blocked(...destination)) {
+          [x, z] = destination;
+          update();
+        }
+        destination = null;
+        vx = vz = 0;
+      } else if (reduceMotion.matches) {
         move(...destination);
         destination = null;
       }
@@ -181,7 +259,8 @@ for (const el of [$("map"), $("view")]) {
   };
 }
 $("view").ondblclick = () => {
-  yaw = pitch = 0;
+  pitch = 0;
+  yaw = r.hall && seat === 2 ? -Math.PI / 2 : 0;
   update();
 };
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");

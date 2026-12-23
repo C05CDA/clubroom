@@ -10,7 +10,16 @@
 4. Open **Floor** as DJ and select **Give lights** beside a guest. Reclaim control with **Take lights**. Control returns automatically if they disconnect. Lighting style and fog mode are shared. Strobe consent and reduced motion are local. Flashing lights may trigger seizures.
 5. The DJ controls the NPC slider. Your volume, head profile, EQ and listening position affect only your own mix. Leave from Floor to reset the session. Leaving as DJ ends it for everyone.
 
+## Explore
+
+Press **F** for fullscreen or **M** for the game menu. The host can switch everyone between Pulse and Relay without interrupting playback. In Relay, turn around and head past the bar toward the exit to find the washroom. The menu also has position shortcuts. Use **Moves** or keys 1–3 to dance and 4–7 for reactions.
+
+Relay is an original simulation. Its directional sound follows the openings between rooms, with frequency-dependent attenuation and a longer local decay in the tiled washroom. These parameters are estimates. Every listener renders their own position from the same stereo mix.
+
 ## Mix from the booth
+
+Press **Sync** on the incoming deck to follow the other deck's tempo and nearest beat. Start playback to engage a paused follower. A lit Sync button indicates the follower. Sync works best with steady tempos and does not align song sections. Manual tempo, grid or seek edits release sync. **×2** and **÷2** reinterpret the grid without changing playback speed. Pause on a kick and press **Beat here** to reset beat one. The amber line marks the playhead and the millisecond readout shows the nearest beat difference.
+
 
 Open **DJ booth** to face the crowd. Guests see your avatar behind the decks. You can practice solo before hosting. Returning to the floor keeps both decks running, switches your headphones back to the room, and shows the louder channel in the player. The floor play button pauses or resumes the mix.
 

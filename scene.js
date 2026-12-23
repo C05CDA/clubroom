@@ -115,7 +115,7 @@ function material(r) {
 
  else c+=light*.1*max(0.,dot(n,normalize(vec3(-pos.x,.7,1.))));
  if(pigment.a>=0.&&pigment.a<.5)c+=light*.1*music.y*max(0.,n.y+.2);
- if(wash.w>.5 && pigment.a>=0.){
+ if((depth<30.||pos.z<21.) && wash.w>.5 && pigment.a>=0.){
  float band=.5+.5*cos(wash.x*2.-abs(pos.x)*.76-pos.z*.46);
  vec3 gel=mix(gels[0],gels[1],band);
  c*=.53+.25*wash.y;
@@ -236,6 +236,121 @@ function array(x, y, z, scale, n, relay = false) {
   }
 }
 // Build the bowl in sections so the renderer can cull whole seating blocks.
+function sign(text, x, y, z, width, angle = 0, color = "#ffbd74") {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 88;
+  const g = c.getContext("2d");
+  g.fillStyle = "#151222";
+  g.fillRect(0, 0, 512, 88);
+  g.fillStyle = color;
+  g.textAlign = "center";
+  g.font = "bold 60px monospace";
+  g.fillText(text, 256, 65, 480);
+  const map = new T.CanvasTexture(c);
+  map.magFilter = T.NearestFilter;
+  const panel = new T.Mesh(
+    new T.PlaneGeometry(width, (width * 88) / 512),
+    new T.MeshBasicMaterial({ map }),
+  );
+  panel.position.set(x, y, z);
+  panel.rotation.y = angle;
+  scene.add(panel);
+}
+function relay(r) {
+  for (const [a, b, c, d] of r.walls)
+    box((a + b) / 2, 3.5, (c + d) / 2, b - a, 7, d - c, 0x51384b);
+  box(0, 4.7, 21, 3.6, 4.6, 0.28, steel);
+  box(0, 3.56, 30.55, 18, 0.25, 18.9, 0x271e30);
+  for (const [x, z, width] of [
+    [0, 21, 3.6],
+    [4.5, 29, 3],
+  ]) {
+    box(x, 2.9, z, width, 1, 0.28, steel);
+    for (const side of sides)
+      box(x + side * (width / 2 - 0.04), 1.2, z, 0.08, 2.4, 0.31, amber, 1);
+  }
+  sign("BAR  /  WC", 0, 2.88, 20.83, 3, -Math.PI);
+  sign("01 • FLOOR", 0, 2.88, 21.17, 3);
+  sign("WC ←  EXIT", 4.5, 2.88, 28.83, 2.8, Math.PI);
+  sign("02 • BAR", 4.5, 2.88, 29.17, 2.8);
+  sign("← WC", 1, 2.25, 29.18, 2);
+  sign("03 / WC", -1.82, 2.8, 34, 2, Math.PI / 2, "#7fffe9");
+  box(-2, 2.94, 34, 0.28, 1.08, 2, steel);
+  // Backlit bottle rails and brass bar footrest.
+  box(-6.3, 0.54, 25, 1.16, 1.08, 6, 0x814939);
+  box(-6.3, 1.12, 25, 1.4, 0.1, 6.1, black);
+  for (let i = 0; i < 36; i++)
+    box(-5.71, 0.56, 22.07 + i / 6, 0.05, 1, 0.042, black);
+  for (const y of [0.23, 1]) box(-5.58, y, 25, 0.07, 0.045, 6, amber, 1);
+  sign("RELAY  /  02", -8.87, 2.94, 25, 3.3, Math.PI / 2);
+  for (let j = 0; j < 3; j++) {
+    const y = 1 + j * 0.56;
+    box(-8.66, y, 25, 0.68, 0.08, 5.9, steel);
+    box(-8.32, y, 25, 0.04, 0.034, 5.9, amber, 1);
+    for (let i = 0; i < 26; i++) {
+      const c = [0x52a190, 0xb54949, 0xeb983a, 0x548fb8][(i + j) % 4],
+        z = 22.3 + i * 0.21;
+      box(-8.57, y + 0.19, z, 0.14, 0.29, 0.12, c);
+      box(-8.57, y + 0.38, z, 0.06, 0.12, 0.06, c);
+      box(-8.49, y + 0.18, z, 0.01, 0.1, 0.11, ivory);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const z = 22.8 + i * 1.45;
+    box(8.55, 0.7, z, 0.6, 1.4, 1.4, 0x762441);
+    box(7.85, 0.3, z, 1, 0.6, 1.4, 0x982e46);
+    box(-6, 2.9, z, 0.04, 1, 0.04);
+    box(-6, 2.42, z, 0.4, 0.21, 0.4, amber, 1);
+  }
+  for (let z = 22; z < 40; z += 2)
+    box(0, 3.35, z, 17.9, 0.09, 0.13, z > 29 ? cyan : amber, 1);
+  // Coat check, lockers and double entrance doors.
+  for (let i = 0; i < 12; i++)
+    for (let j = 0; j < 3; j++) {
+      const z = 31.25 + i * 0.5;
+      box(8, 0.46 + j * 0.88, z, 1.88, 0.84, 0.47, j % 2 ? steel : 0x435972);
+      box(7.04, 0.5 + j * 0.88, z, 0.04, 0.1, 0.04, amber, 1);
+    }
+  sign("LOCKERS", 7, 2.95, 34, 3, -Math.PI / 2);
+  for (const side of sides) {
+    box(3 + side * 0.82, 1.25, 39.9, 1.6, 2.5, 0.18, steel);
+    box(3 + side * 0.82, 1.1, 39.76, 1.4, 0.1, 0.1, amber);
+    box(3 + side * 0.82, 1.8, 39.79, 1, 0.65, 0.045, black);
+  }
+  sign("E X I T", 3, 2.94, 39.8, 2.5, Math.PI, "#74ffb0");
+  // Tiled wet room, mirrors, basins, taps and cubicles.
+  box(-5.5, 0.006, 34.5, 7, 0.02, 11, 0x62918a);
+  for (let i = 0; i < 23; i++)
+    box(-5.5, 0.019, 29 + i * 0.5, 7, 0.006, 0.02, steel);
+  for (let i = 0; i < 14; i++)
+    box(-9 + i * 0.5, 0.019, 34.5, 0.02, 0.006, 11, steel);
+  box(-6, 0.85, 29.6, 6, 0.12, 0.8, ivory);
+  for (let i = 0; i < 3; i++) {
+    const x = -8 + i * 2;
+    box(x, 1.82, 29.2, 1.62, 1.32, 0.08, 0x87bdcb);
+    box(x, 2.56, 29.28, 1.65, 0.08, 0.06, cyan, 1);
+    box(x, 0.94, 29.65, 0.85, 0.07, 0.54, steel);
+    box(x, 1.1, 29.34, 0.08, 0.4, 0.08);
+    box(x, 1.26, 29.45, 0.08, 0.08, 0.28);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = -8.12 + i * 1.75;
+    box(x, 1.24, 37.8, 1.68, 2, 0.1, 0x34716c);
+    box(x + 0.57, 1.2, 37.73, 0.11, 0.11, 0.06, i % 2 ? pink : cyan, 1);
+    box(x - 0.86, 1.21, 38.85, 0.06, 2.4, 2.28, steel);
+  }
+  for (let i = 0; i < 4; i++)
+    add(
+      new T.TorusGeometry(1.05 + i * 0.38, 0.065, 5, 12),
+      0,
+      4,
+      0.5,
+      i % 2 ? amber : cyan,
+      1,
+    );
+  sign("R E L A Y", 0, 4, 0.65, 4.6);
+}
 function venue(r, count) {
   const { w, d, h, span, sy, sz, id } = r;
   const seated = !!r.rise,
@@ -289,19 +404,20 @@ function venue(r, count) {
       );
   }
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
-  for (let j = -13; j <= 13; j++) {
-    let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
-    box(
-      j * span * 0.053,
-      2.7 + height / 2,
-      0.35,
-      span * 0.033,
-      height,
-      0.3,
-      j % 3 ? theme[1] : theme[2],
-      1,
-    );
-  }
+  if (!r.hall)
+    for (let j = -13; j <= 13; j++) {
+      let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
+      box(
+        j * span * 0.053,
+        2.7 + height / 2,
+        0.35,
+        span * 0.033,
+        height,
+        0.3,
+        j % 3 ? theme[1] : theme[2],
+        1,
+      );
+    }
   for (let j = -1; j <= 1; j++) {
     box(j * 1.31, 0.67, sz - 0.41, 1.29, 1.34, 1.1);
     box(j * 1.31, 1.27, sz + 0.22, 0.46, 0.057, 0.026, pink, -6);
@@ -444,7 +560,8 @@ window.build = (r, mode, count) => {
       for (let z of [-0.1, d + 0.1]) box(0, h / 2, z, w, h, 0.18, 0x291e3c);
     }
   }
-  venue(r, count);
+  if (r.hall) relay(r);
+  venue(r.hall ? { ...r, d: r.hall } : r, count);
   // Cull distant sections of the audience outside the camera frustum.
   const chunks = new Map();
   for (const g of pieces) {
@@ -551,6 +668,20 @@ function avatar(p, role) {
   label.position.y = 2.28;
   label.scale.set(1.7, 0.28, 1);
   body.add(label);
+  if (p.reaction) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    g.font = "92px sans-serif";
+    g.textAlign = "center";
+    g.fillText(p.reaction, 64, 100);
+    const icon = new T.Sprite(
+      new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthWrite: false }),
+    );
+    icon.position.y = 2.82;
+    icon.scale.setScalar(0.68);
+    body.add(icon);
+  }
   body.position.set(p.x, 0, p.z);
   return { body, arms, legs, role, p };
 }
@@ -576,6 +707,7 @@ window.syncPeople = (list, dj, op) => {
       !a ||
       a.role !== role ||
       a.p.name !== p.name ||
+      a.p.reaction !== p.reaction ||
       a.body.parent !== scene
     ) {
       if (a) discard(a);
@@ -611,6 +743,27 @@ window.updateGuests = (dt, hit, energy) => {
         (j ? 1 : -1) *
         (motion ? walk * Math.sin(stride * 10) * 0.59 + bounce : 0);
     }
+    if (p.dance && p.style === "shuffle") {
+      body.rotation.z = swing * 0.22;
+      for (let j = 0; j < 2; j++) {
+        legs[j].rotation.x = (j ? 1 : -1) * swing * 0.72;
+        arms[j].rotation.z = (j ? 1 : -1) * 0.86;
+        arms[j].rotation.x = -0.48 + (j ? -1 : 1) * swing * 0.48;
+      }
+    }
+    if (p.dance && p.style === "pump") {
+      arms[0].rotation.z = -0.42;
+      arms[1].rotation.z = 2.8 + swing * 0.32;
+      arms[1].rotation.x = swing * 0.74;
+      body.rotation.x = 0.18 * swing;
+    } else body.rotation.x = 0;
+    if (p.reaction === "👋") {
+      arms[1].rotation.z = 2.57 + (motion ? 0.48 * Math.sin(stride * 14) : 0);
+      arms[1].rotation.x = 0;
+    } else if (p.reaction)
+      for (let j = 0; j < 2; j++)
+        arms[j].rotation.z =
+          (j ? 1 : -1) * (p.reaction === "❤️" ? 3.42 : 2.6 + swing * 0.28);
     dirty = true;
   }
 };
