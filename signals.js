@@ -34,6 +34,15 @@ function measureFeeds() {
   }
 }
 function speakerMap(m, span, sy, sz) {
+  for (const { x, z, channel } of r.fills || []) {
+    const u = mapX(x),
+      v = 2 + (z * 234) / r.d;
+    m.strokeStyle = m.fillStyle = "#ffc06e";
+    m.strokeRect(u - 4, v - 4, 8, 8);
+    m.globalAlpha = feeds[channel];
+    m.fillRect(u - 4, v - 4, 8, 8);
+    m.globalAlpha = 1;
+  }
   const list = [["main", span, sy, sz], ...r.extra];
   if (r.h > 4 && !r.fullRange) list.push(["sub", 0, 0.67, sz]);
   for (const [kind, width, , depth] of list) {

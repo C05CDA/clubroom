@@ -354,6 +354,25 @@ function relay(r) {
   sign("R E L A Y", 0, 4, 0.65, 4.6);
 }
 function arches(r, count) {
+  for (const { x, y, z, axis, zone, channel } of r.fills) {
+    const first = pieces.length;
+    const size = zone === "bar" ? 1 : 0.74;
+    box(0, 0, 0, 0.68, 1.02, 0.52, black);
+    box(0, 0, 0.26, 0.61, 0.93, 0.025, steel);
+    driver(0, -0.132, 0.28, 0.25, false);
+    box(0, 0.27, 0.29, 0.45, 0.17, 0.04, black);
+    box(0, 0.27, 0.316, 0.25, 0.066, 0.015, steel);
+    box(0, -0.422, 0.29, 0.165, 0.04, 0.018, cyan, -1 - channel);
+    for (let i = first; i < pieces.length; i++)
+      pieces[i]
+        .scale(size, size, size)
+        .rotateX(0.32)
+        .rotateY(axis)
+        .translate(x, y, z);
+    const top = zone === "bar" ? 4.65 : zone === "yard" ? 3 : 3.4;
+    box(x, (top + y) / 2, z, 0.085, top - y, 0.085, black);
+  }
+
   // The two rear exits feed the link, then the long bar and yard passage.
   for (const [a, b, c, d] of r.walls) {
     const h = c >= 26 && a <= -24 ? 3.6 : 7;
@@ -559,7 +578,6 @@ function venue(r, count) {
       box(s * 3.35, top / 2, z, 2.12, top, 2 / 7, steel);
       box(s * 3.35, top + 0.008, z + 0.105, 2.08, 0.02, 0.055, cyan, 1);
     }
-    sign("↑ BOOTH", s * 3.35, 1.41, 3, 1.82);
   }
   animateHardware = hardware(scene);
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);

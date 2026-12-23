@@ -44,7 +44,71 @@ const materials = {
     [0.55, 0.62],
   ],
 };
-function calculate(state, hrir) {
+// Separate room systems share the DJ feed. Crossfade between the cabinet
+// and the opening a listener hears as they pass into an adjacent space.
+function fillPaths(state, channel, path) {
+  const { r, x, z, people } = state;
+  const ramp = (t) => clip(t, 0, 1);
+  for (const box of r.fills) {
+    if (box.channel !== channel) continue;
+    const { zone, x: a, y: b, z: c, axis, level } = box;
+    let portal, depth;
+    if (zone === "bar") {
+      if (z < 26) {
+        portal = [x < 0 ? -5.5 : 5.5, 26];
+        depth = 26 - z;
+      } else if (z > 46) {
+        portal = [-2.5, 46];
+        depth = z - 46;
+      } else if (x < -9) {
+        portal = [-9, 28];
+        depth = -9 - x;
+      }
+    } else if (zone === "lounge") {
+      portal = [-2.5, 46];
+      depth = 46 - z;
+    } else {
+      portal = [-24, 28];
+      depth = x + 24;
+    }
+    if (zone === "bar" && x > 9) {
+      portal = [9, 24.5];
+      depth = x - 9;
+    }
+    const spill = ramp((depth || 0) / 1.8);
+    const local = level * (1 - spill);
+    if (local) {
+      path(a, b, c, local, 1, 0, 0, axis);
+      // Floor image and lower level ceiling return. No ceiling in the yard.
+      path(a, -b, c, local * (0.32 - 0.16 * people), 0.58, 1, 0, axis);
+      if (zone !== "yard")
+        path(
+          a,
+          2 * (zone === "bar" ? 4.62 : 3.38) - b,
+          c,
+          local * 0.23,
+          0.66,
+          1,
+          0,
+          axis,
+        );
+    }
+    if (spill) {
+      const [px, pz] = portal;
+      const leg = Math.hypot(a - px, b - 2, c - pz);
+      const distance = Math.hypot(x - px, z - pz);
+      const gain =
+        level *
+        spill *
+        0.44 *
+        Math.exp(-distance * 0.16) *
+        ramp((16 - distance) / 4);
+      if (gain > 0)
+        path(px, 2, pz, gain, 0.55, 0, leg, null, 2100 / (1 + distance * 0.27));
+    }
+  }
+}
+function calculate(state, hrir, fills = false) {
   const { r, x, y, z, yaw, pitch, span, sy, sz, people, mode, blend, profile } =
     state;
   const signals = Array.from({ length: 4 }, () => new Float32Array(65536));
@@ -56,7 +120,17 @@ function calculate(state, hrir) {
   const surfaces = materials.club;
   for (let s = 0; s < 2 && blend < 1; s++) {
     const sx = (2 * s - 1) * span;
-    function path(a, b, c, level, bright, order, extra = 0) {
+    function path(
+      a,
+      b,
+      c,
+      level,
+      bright,
+      order,
+      extra = 0,
+      aim,
+      limit = 20100,
+    ) {
       if (!level) return;
       const dx = a - x,
         dy = b - y,
@@ -76,18 +150,20 @@ function calculate(state, hrir) {
       const n = Math.floor(start),
         frac = start - n;
       if (n + 320 >= 65536) return;
-      const falloff = Math.min(
-        1.48,
-        ((ref + 0.32) / (dist + 0.32)) ** (r.h > 4 ? 0.67 : 0.91),
-      );
+      const falloff = fills
+        ? Math.min(1.7, (4.32 / (dist + extra + 0.32)) ** 0.81)
+        : Math.min(
+            1.48,
+            ((ref + 0.32) / (dist + 0.32)) ** (r.h > 4 ? 0.67 : 0.91),
+          );
       const gain =
         (1 - blend) * falloff * level * (profile === "D2" ? 1.1 : 1) * 0.95;
       // Horizontal toe-in, driver directivity, audience and air absorption.
-      const axis = Math.atan2(-sx, r.seats[0][2] - sz);
+      const axis = aim ?? Math.atan2(-sx, r.seats[0][2] - sz);
       const cos = Math.cos(Math.atan2(x - a, z - c) - axis);
       const beam = 0.83;
-      const offAxis = 1 - beam * (1 - cos) * 0.5;
-      const cutoff = 20100 / (1 + dist * 0.025 + people * dist * 0.014);
+      const offAxis = aim === null ? 1 : 1 - beam * (1 - cos) * 0.5;
+      const cutoff = limit / (1 + dist * 0.025 + people * dist * 0.014);
       const alpha = 1 - Math.exp((-2 * Math.PI * cutoff) / 48000);
       const hf = bright * offAxis * (order ? 1 - 0.37 * people : 1);
       for (let ear = 0; ear < 2; ear++) {
@@ -106,6 +182,10 @@ function calculate(state, hrir) {
       mark(n, 320);
     }
 
+    if (fills) {
+      fillPaths(state, s, path);
+      continue;
+    }
     // Route the directional field through successive openings. Above the
     // crossover, the last opening acts as the apparent source in each room.
     const bar = r.hall ? clip((z - 21) / 2, 0, 1) : 0;
@@ -214,8 +294,14 @@ onmessage = async ({ data }) => {
       heap = new Float32Array(dsp.memory.buffer);
       return;
     }
-    const kernel = calculate(data, await load(data.profile));
-    postMessage({ kernel }, [kernel.buffer]);
+    const hrir = await load(data.profile);
+    const kernel = calculate(data, hrir);
+    const fills =
+      data.r.fills && data.z > 10 ? calculate(data, hrir, true) : null;
+    postMessage(
+      { kernel, fills },
+      fills ? [kernel.buffer, fills.buffer] : [kernel.buffer],
+    );
   } catch (e) {
     postMessage({ error: e.message });
   }

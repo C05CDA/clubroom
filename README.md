@@ -20,6 +20,8 @@ Relay is an original simulation. Its directional sound follows the openings betw
 
 The ground floor adapts [Ministry Venues’ published London plan](https://ministryvenues.com/wp-content/uploads/2026/04/Floor_Plans_MoS_2026.pdf), page 3, Box option 1. Walk through either rear exit of The Box into The 103. Follow the cyan tunnel to the courtyard or explore the bar, WC and lounge. One shared DJ mix carries through the doorways. The tunnel attenuates treble and the outdoor space has less reverberation.
 
+Eight additional speakers carry the same stereo mix. Four cover [The 103](https://ministryvenues.com/venues/ministry-of-sound/the-103/), two serve the [lounge](https://ministryvenues.com/venues/ministry-of-sound/the-lounge/) and two play quietly beside the [courtyard bar](https://ministryvenues.com/venues/ministry-of-sound/the-courtyard/). The counts, aiming and levels are design choices for Arches. The cabinets, map indicators and binaural paths share one layout. Distance, direction and early reflections affect each path. The courtyard omits ceiling reflections, and the tunnel and washroom receive filtered spill through their openings.
+
 This is an unofficial interpretation with simplified angles, estimated dimensions, original fixtures and simulated acoustics. It omits the upper level and service spaces.
 
 ## Watch the DJ

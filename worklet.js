@@ -36,6 +36,8 @@ class Binaural extends AudioWorkletProcessor {
   }
   process([input], [out]) {
     const { samples: s, dsp, previous } = this;
+    if (!this.fade && !this.lengths[this.active] && !this.next?.length)
+      return true;
     if (!this.fade && this.next) {
       let bank = this.active ^ 1;
       s.set(this.next, (4320000 + bank * 4200 * 512) / 4);

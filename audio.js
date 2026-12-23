@@ -1,4 +1,5 @@
-let doorFilter,
+let fillBus,
+  doorFilter,
   doorGain,
   field,
   worker,
@@ -112,6 +113,12 @@ async function init() {
     .connect(diffuse)
     .connect(late)
     .connect(processed);
+  // Compact speakers get a separate high-passed binaural return. Keep
+  // main-room wall filtering, the DJ broadcast and private cue independent.
+  const fillInput = biquad("highpass", 118);
+  fillBus = level();
+  fillBus.connect(local);
+  let fillField;
   firstKernel = new Promise((resolve, reject) => {
     release = resolve;
     fail = reject;
@@ -124,6 +131,15 @@ async function init() {
       fail(Error(data.error));
     } else {
       field.port.postMessage(data.kernel, [data.kernel.buffer]);
+      if (data.fills) {
+        if (!fillField) {
+          fillField = node("binaural");
+          sum.connect(fillInput).connect(fillField).connect(fillBus);
+        }
+        fillField.port.postMessage(data.fills, [data.fills.buffer]);
+      } else if (fillField) {
+        fillField.port.postMessage(new Float32Array(0));
+      }
       release();
     }
     pump();
@@ -181,6 +197,7 @@ function spatialize(span, sy, sz, y, distance) {
   const profile = $("head").value;
   $("status").textContent = "Spatial club • " + profile;
   const low = r.low;
+  target(fillBus.gain, r.arches && !bypass ? 0.78 : 0);
   target(original.gain, bypass ? 1 : 0);
   target(processed.gain, bypass ? 0 : 10 ** (-Math.max(low, 0) / 32));
   target(stereoGain.gain, +!mono);

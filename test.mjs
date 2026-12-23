@@ -113,3 +113,32 @@ for (const chance of [0.39, 0.41]) {
   assert.equal(draws, chance < 0.4 ? 1 : 2);
 }
 console.log("Blackout trigger, pulse count, opt-in and cooldown passed.");
+
+// Inspect the same path descriptions that feed the binaural renderer.
+const acoustics = {};
+runInNewContext(await readFile("impulse-worker.js", "utf8"), acoustics);
+function routes(zone, x, z) {
+  const fills = [
+    { zone, x: 4, y: 3, z: 32, axis: 0.2, channel: 0, level: 0.4 },
+  ];
+  const taps = [];
+  acoustics.fillPaths({ x, z, r: { fills }, people: 0.5 }, 0, (...args) =>
+    taps.push(args),
+  );
+  acoustics.fillPaths({ x, z, r: { fills }, people: 0.5 }, 1, () =>
+    assert.fail("Wrong stereo channel"),
+  );
+  return taps;
+}
+assert.equal(routes("bar", 0, 35).length, 3);
+assert.equal(routes("lounge", 2, 50).length, 3);
+assert.equal(routes("yard", -29, 35).length, 2);
+assert.equal(routes("bar", 0, 8).length, 0);
+const tunnel = routes("bar", -17, 28);
+assert.equal(tunnel.length, 1);
+assert.deepEqual(tunnel[0].slice(0, 3), [-9, 2, 28]);
+assert(tunnel[0][6] > 0 && tunnel[0][8] < 1000);
+assert.deepEqual(routes("bar", 15, 24)[0].slice(0, 3), [9, 2, 24.5]);
+console.log(
+  "Local speaker channels, reflection counts and doorway spill passed.",
+);
