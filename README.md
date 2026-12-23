@@ -122,3 +122,5 @@ Open **Menu → Night shift** for shortcuts, or walk to a station and press **E*
 - **Mika** — talk to Mika by the entrance to accept a random favor. Recover the glowing phone, deliver a cable to Sol, or bring spring water. Return to Mika for 10 points. Tap the objective to see shortcuts or abandon a favor.
 
 The host resolves actions, timers and station ownership. Favors belong to individual players. Changing venue clears active shifts, orders and favors. Points last for the current session. Run `node activities.test.mjs` to check the activity rules.
+
+Nearby crowd members can also approach you with a favor. Each player gets a random 3–7 minute cooldown. A visitor needs a clear path and six seconds of idle time. Choose **Help out** or **Not now**, walk away, or let the invitation expire after 18 seconds. The gold marker identifies your contact. Hand in the favor there or with Mika at the entrance.

@@ -74,3 +74,47 @@ assert.equal(state.served.visitor.type, 0);
 console.log(
   "Shift ownership, service, timeouts, admission replay and all favors passed.",
 );
+
+// A passing dancer may ask only after a quiet interval and a physical approach.
+random = 0;
+context.activityPlayers = () => [guest];
+Object.assign(guest, { x: 0, z: 13, yaw: 0, drink: 0, busy: true });
+const dancer = { x: 2, z: 9, i: 0, activity: "dance" };
+context.nightCrowd = { people: [dancer], clear: () => true };
+function advance(seconds) {
+  clock += seconds * 1000;
+  tick();
+}
+advance(0);
+advance(190);
+assert.equal(state.offers.visitor, undefined);
+guest.busy = false;
+advance(4);
+assert.equal(state.offers.visitor, undefined);
+advance(3);
+const offer = state.offers.visitor;
+assert.equal(offer.ready, false);
+run(guest, "accept", { seq: offer.seq });
+assert.equal(state.quests.visitor, undefined);
+Object.assign(dancer, { x: offer.x, z: offer.z });
+advance(1);
+assert.ok(offer.ready);
+run(guest, "decline", { seq: offer.seq });
+assert.equal(state.offers.visitor, undefined);
+dancer.x = 3;
+advance(60);
+assert.equal(state.offers.visitor, undefined);
+advance(125);
+const next = state.offers.visitor;
+Object.assign(dancer, { x: next.x, z: next.z });
+advance(1);
+run(guest, "accept", { seq: next.seq });
+assert.equal(state.quests.visitor.npc, 0);
+Object.assign(guest, game.target[0]);
+run(guest, "talk");
+Object.assign(guest, { x: 0, z: 13 });
+run(guest, "talk");
+assert.equal(state.score.visitor, 40);
+console.log(
+  "Idle gate, arrival, decline, cooldown and walk-up hand-in passed.",
+);

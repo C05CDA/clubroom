@@ -823,6 +823,13 @@ function buildCrowd(r, count, paint) {
   const service = staff(r);
   const world = crowd(r, count),
     batches = [];
+  window.nightCrowd = world;
+  const marker = new T.Mesh(
+    new T.OctahedronGeometry(0.15),
+    new T.MeshBasicMaterial({ color: 0xffcf56 }),
+  );
+  marker.scale.y = 1.6;
+  scene.add(marker);
   const model = new T.Object3D();
   for (let i = 0; i < looks.length; i++) {
     const group = world.people.filter((p) => p.i % looks.length === i);
@@ -857,7 +864,23 @@ function buildCrowd(r, count, paint) {
       window.localPose?.() ?? camera.position,
       ...Array.from(avatars.values(), (a) => a.p),
     ];
-    const attending = world.update(still.matches ? 0 : time, blockers);
+    const night = window.activities?.snapshot();
+    const visits = night
+      ? [...Object.values(night.offers), ...Object.values(night.quests)].filter(
+          (v) => v.npc != null,
+        )
+      : [];
+    const attending = world.update(still.matches ? 0 : time, blockers, visits);
+    const id = blockers[0].id;
+    const visit = night?.offers[id] || night?.quests[id];
+    const npc = world.people[visit?.npc];
+    marker.visible = !!npc;
+    if (npc)
+      marker.position.set(
+        npc.x,
+        2.25 + (still.matches ? 0 : 0.08 * Math.sin(time * 3)),
+        npc.z,
+      );
     service(time, attending, blockers, deltaTime);
     dirty = true;
     paint.uniforms.clock.value = still.matches ? 0 : time;

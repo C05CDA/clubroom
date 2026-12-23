@@ -128,6 +128,7 @@
       order: Number.isFinite(v.order) ? v.order : 0,
       serving: [1, 2, 3].includes(v.serving) ? v.serving : 0,
       sip: Number.isFinite(v.sip) ? v.sip : 0,
+      busy: v.busy !== false,
       dance: !!v.dance,
       style: styles.includes(v.style) ? v.style : styles[0],
       reaction: reactions.includes(v.reaction) ? v.reaction : "",
@@ -136,6 +137,8 @@
   function self() {
     return {
       ...window.social,
+      busy:
+        inBooth || document.hidden || !!document.querySelector("dialog[open]"),
       id: me,
       watching: !!window.watching,
       x: window.watching ? 1.2 : x,

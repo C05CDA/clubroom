@@ -396,11 +396,14 @@ export function crowd(r, density) {
           const min = a.home && b.home ? 0.96 : 1;
           const d = Math.sqrt(dx * dx + dz * dz);
           if (d >= min - 0.005) continue;
-          const k = (min - d) * (a.home && b.home ? 0.53 : 1);
+          // Yield to a guest approaching a player, but never push a player.
+          const moveA = a.home && (!a.visiting || !b.home || b.visiting);
+          const moveB = b.home && (!b.visiting || !a.home || a.visiting);
+          const k = (min - d) * (moveA && moveB ? 0.53 : 1);
           const x = d ? (k * dx) / d : k,
             z = d ? (k * dz) / d : 0;
-          if (a.home) shift(a, -x, -z);
-          if (b.home) shift(b, x, z);
+          if (moveA) shift(a, -x, -z);
+          if (moveB) shift(b, x, z);
           moved = true;
         }
       }
@@ -411,7 +414,7 @@ export function crowd(r, density) {
   return {
     people,
     clear: nav.clear,
-    update(time, blockers = []) {
+    update(time, blockers = [], visits = []) {
       const dt = time - last;
       last = time;
       bins.clear();
@@ -420,10 +423,41 @@ export function crowd(r, density) {
         p.px = p.x;
         p.pz = p.z;
         sample(p, time);
+        const visit = visits.find((v) => v.npc === p.i);
+        if (p.visiting && !visit) p.returning = true;
+        p.visiting = !!visit;
+        if (p.returning) {
+          const distance = Math.hypot(p.x - p.px, p.z - p.pz);
+          if (visit || p.activity !== "dance" || distance < 0.55)
+            p.returning = false;
+          else {
+            p.activity = "walk";
+            p.walk = 1;
+            p.yaw = facing({ x: p.px, z: p.pz }, p);
+          }
+        }
+        if (visit) {
+          const d = Math.hypot(p.px - visit.x, p.pz - visit.z);
+          const walking = d > 0.58;
+          const step =
+            dt > 0 && dt < 0.5
+              ? Math.min(1, (dt * 1.45) / Math.max(0.001, d))
+              : 1;
+          const from = { x: p.px, z: p.pz };
+          p.x = mix(p.px, visit.x, step);
+          p.z = mix(p.pz, visit.z, step);
+          p.activity = walking ? "walk" : "talk";
+          p.walk = walking ? 1 : 0;
+          p.yaw = walking
+            ? facing(from, visit)
+            : facing(from, { x: visit.faceX, z: visit.faceZ });
+          p.drink = 0;
+        }
         if (dt >= 0 && dt < 0.5 && p.activity !== "away") {
           const ease = Math.min(
-            1 - Math.exp(-dt * 12),
-            (dt * 2.45) / Math.max(0.001, Math.hypot(p.px - p.x, p.pz - p.z)),
+            visit ? 1 : 1 - Math.exp(-dt * 12),
+            (dt * (p.returning ? 1.45 : 2.45)) /
+              Math.max(0.001, Math.hypot(p.px - p.x, p.pz - p.z)),
           );
           const x = mix(p.px, p.x, ease),
             z = mix(p.pz, p.z, ease);
@@ -446,9 +480,12 @@ export function crowd(r, density) {
         } else p.px = p.pz = NaN;
       }
       separate(blockers);
+      for (const p of people) if (p.visiting) settle(p);
       for (const p of people)
-        if (p.activity !== "walk" && p.activity !== "away") settle(p);
-      for (const p of people) if (p.activity === "walk") settle(p);
+        if (!p.visiting && p.activity !== "walk" && p.activity !== "away")
+          settle(p);
+      for (const p of people)
+        if (!p.visiting && p.activity === "walk") settle(p);
       return people.filter((p) => p.activity !== "away");
     },
   };

@@ -35,6 +35,7 @@
     jobs: {},
     orders: {},
     quests: {},
+    offers: {},
     score: {},
     served: {},
     notes: {},
@@ -92,12 +93,111 @@
     delete s.orders[id];
     if (s.jobs[o.k]?.customer === id) ticket(o.k);
   }
+  // Only the host schedules visits. Keep per-player timers off the wire.
+  const timers = new Map();
+  const delay = () => now() + 180 + Math.random() * 240;
+  const free = (p) =>
+    !p.busy &&
+    !p.dance &&
+    !p.order &&
+    !p.reaction &&
+    !p.booth &&
+    !p.watching &&
+    !(p.seat >= 0) &&
+    !jobOf(p.id) &&
+    !s.orders[p.id] &&
+    !s.quests[p.id];
+  function visit(p) {
+    const id = p.id,
+      world = window.nightCrowd;
+    if (!world) return;
+    const t = now();
+    if (!timers.has(id))
+      timers.set(id, { next: delay(), since: t, x: p.x, z: p.z });
+    const timer = timers.get(id);
+    const offer = s.offers[id];
+    if (!free(p) || Math.hypot(p.x - timer.x, p.z - timer.z) > 0.65) {
+      Object.assign(timer, { x: p.x, z: p.z, since: t });
+      delete s.offers[id];
+      return;
+    }
+    if (offer) {
+      const npc = world.people[offer.npc];
+      if (!npc || t >= offer.end || !near(p, offer, 2.4)) delete s.offers[id];
+      else if (
+        !offer.ready &&
+        Math.hypot(npc.x - offer.x, npc.z - offer.z) < 0.62 &&
+        near(p, npc, 2.1)
+      ) {
+        offer.ready = true;
+        offer.end = t + 18;
+      }
+      return;
+    }
+    if (t < timer.next || t - timer.since < 6) return;
+    timer.next = t + 12;
+    const taken = [...Object.values(s.offers), ...Object.values(s.quests)];
+    for (const angle of [0, 0.55, -0.55, 1, -1]) {
+      const x = p.x + 1.48 * Math.sin(p.yaw + angle),
+        z = p.z - 1.48 * Math.cos(p.yaw + angle);
+      if (
+        !world.clear(x, z) ||
+        taken.some((v) => Math.hypot(x - v.x, z - v.z) < 1.4)
+      )
+        continue;
+      const candidates = world.people.filter((n) => {
+        const d = Math.hypot(x - n.x, z - n.z);
+        if (
+          n.activity !== "dance" ||
+          d < 1.6 ||
+          d > 6 ||
+          taken.some((v) => v.npc === n.i)
+        )
+          return false;
+        for (let i = 1; i < 25; i++) {
+          const a = n.x + ((x - n.x) * i) / 25,
+            b = n.z + ((z - n.z) * i) / 25;
+          if (!world.clear(a, b) || Math.hypot(a - p.x, b - p.z) < 1)
+            return false;
+        }
+        return true;
+      });
+      if (!candidates.length) continue;
+      const npc = pick(candidates).i;
+      s.offers[id] = {
+        npc,
+        x,
+        z,
+        faceX: p.x,
+        faceZ: p.z,
+        name: names[npc % names.length],
+        kind: pick([0, 1, 2]),
+        seq: ++serial,
+        end: t + 10,
+        ready: false,
+      };
+      timer.next = delay();
+      break;
+    }
+  }
+  const asker = (q) => q?.name || "Mika";
+  const canReturn = (p, q) => near(p, mika()) || (q?.npc != null && near(p, q));
   function decide(p, a) {
     if (!p || a?.venue !== s.venue || s.venue !== window.venueKey) return;
     const id = p.id,
       j = jobOf(id),
       k = String(barAt(p)),
       q = s.quests[id];
+    const offer = s.offers[id];
+    if (a.op === "accept" || a.op === "decline") {
+      if (!offer?.ready || offer.seq !== a.seq || now() >= offer.end) return;
+      delete s.offers[id];
+      if (a.op === "accept" && free(p) && near(p, offer, 2.4)) {
+        s.quests[id] = { ...offer, done: false };
+        reward(id, 0, "Favor accepted");
+      }
+      return;
+    }
     if (a.op === "leave") {
       if (j) release(j.k);
       return;
@@ -186,18 +286,19 @@
       reward(id, 0, q.kind ? "Cable delivered" : "Phone found");
     } else if (
       q &&
-      near(p, mika()) &&
+      canReturn(p, q) &&
       (q.done || (q.kind === 2 && p.drink === 1))
     ) {
       if (q.kind === 2) s.served[id] = { seq: ++serial, type: 0 };
       delete s.quests[id];
-      reward(id, 10, "Mika · Thanks, you saved my night!");
+      reward(id, 10, asker(q) + " · Thanks, you saved my night!");
     }
   }
   function maintain() {
     if (window.guestMode) return;
     s.clock = now();
     const all = window.activityPlayers();
+    for (const player of all) visit(player);
     const find = (id) => all.find((p) => p.id === id);
     s.arrivals = s.arrivals.filter((t) => t > s.clock);
     for (const j of Object.values(s.jobs)) {
@@ -232,6 +333,8 @@
       }
     },
     remove(id) {
+      timers.delete(id);
+      delete s.offers[id];
       const j = jobOf(id);
       if (j) release(j.k);
       cancel(id);
@@ -239,6 +342,7 @@
         delete s[field][id];
     },
     reset() {
+      timers.clear();
       s = { ...fresh(), score: s.score };
       lastDrink = 0;
       lastJob = null;
@@ -281,6 +385,12 @@
       if (s.orders[id]) return "Cancel order · E";
       if (q && !q.done && q.kind !== 2 && near(p, target[q.kind]))
         return q.kind ? "Give cable · E" : "Pick up phone · E";
+      if (
+        q?.npc != null &&
+        near(p, q) &&
+        (q.done || (q.kind === 2 && p.drink === 1))
+      )
+        return "Hand in · E";
       if (near(p, mika())) return "Mika · E";
       if (near(p, door(), 3.4)) return "Door · E";
       return "";
@@ -289,6 +399,12 @@
       const id = mine(),
         q = s.quests[id];
       if (s.orders[id]) return act("cancel");
+      if (
+        q?.npc != null &&
+        near(localPose(), q) &&
+        (q.done || (q.kind === 2 && localPose().drink === 1))
+      )
+        return act("talk");
       if (
         !jobOf(id) &&
         q &&
@@ -316,6 +432,8 @@
       .replaceAll(">", "&gt;");
   const title = (k) => (k === "door" ? "Door check" : "Bar shift");
   function objective(q) {
+    if (q.npc != null && (q.done || (q.kind === 2 && localPose().drink === 1)))
+      return "Return to the gold marker or Mika at the entrance";
     if (q.done) return "Return to Mika at the entrance";
     return [
       "Find my phone · right side of the floor, 10 m from stage",
@@ -329,6 +447,25 @@
       q = s.quests[id],
       p = localPose(),
       v = s.served[id];
+    const offer = s.offers[id];
+    const visitor = window.nightCrowd?.people[offer?.npc];
+    $("walkup").hidden = !(
+      offer?.ready &&
+      visitor &&
+      free(p) &&
+      near(p, visitor, 2.35) &&
+      near(p, offer, 2.4)
+    );
+    if (offer && !$("walkup").hidden) {
+      const request = [
+        "I lost my phone on the floor. Help me find it?",
+        "Could you take this cable to Sol by the stage?",
+        "Could you bring me spring water from the bar?",
+      ][offer.kind];
+      const message = offer.name + " · " + request;
+      if ($("askText").textContent !== message)
+        $("askText").textContent = message;
+    }
     if (v && v.seq > lastDrink) {
       lastDrink = v.seq;
       window.giveDrink(v.type);
@@ -348,7 +485,7 @@
       : s.orders[id]
         ? "Waiting for bartender"
         : q
-          ? "Mika • " + objective(q)
+          ? asker(q) + " • " + objective(q)
           : now() < feedbackUntil
             ? note
             : "";
@@ -425,7 +562,9 @@
           (s.jobs.door ? "Door staffed" : button("Work the door", "door"));
       if (q || byMika)
         html +=
-          "<hr><div class=slip>Mika / " +
+          "<hr><div class=slip>" +
+          safe(asker(q)) +
+          " / " +
           (q ? objective(q) : "Hey, could you help me out?") +
           "</div>";
       if (byMika && (!q || q.done || (q.kind === 2 && p.drink === 1)))
@@ -466,6 +605,11 @@
     }
     act(op, { item });
     if (op === "talk" || op === "drop") $("shift").close();
+  };
+  $("walkup").onclick = (e) => {
+    const op = e.target.dataset.reply,
+      offer = s.offers[mine()];
+    if (op && offer) act(op, { seq: offer.seq });
   };
   $("takeBar").onclick = () => {
     $("drinks").close();
