@@ -267,9 +267,7 @@
 #showDialog.compact #lightDesk {
   margin: 8px 0 0;
 }
-#showDialog.compact #lxStrobe {
-  visibility: hidden;
-}
+
 #showDialog input[type="checkbox"] {
   appearance: auto;
   min-width: 16px;
@@ -279,12 +277,7 @@
 #showDialog input[type="checkbox"]:before {
   display: none;
 }
-#showDialog.compact #lxHits {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-#showDialog.compact #lxStrobe {
-  display: none;
-}
+
 #lxSelectors label {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -302,4 +295,55 @@
   #lxMidi {
     padding: 7px 5px;
   }
+}
+#flashChoice {
+  max-width: min(440px, 94vw);
+  padding: 24px;
+  border: 1px solid #676385;
+  background: #14152b;
+}
+#flashChoice::backdrop {
+  background: #050613ce;
+}
+#flashChoice h2 {
+  margin: 12px 0;
+  color: #fff;
+}
+#flashChoice p {
+  line-height: 1.55;
+  color: #d4d7f0;
+}
+#flashChoice div,
+#isolates div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#flashChoice button,
+#isolates button {
+  flex: 1;
+  white-space: nowrap;
+}
+#flashChoice #keepDark {
+  background: #75f5e5;
+  color: #11152b;
+}
+#isolates {
+  margin: 6px 0;
+  border-left: 2px solid #7dffe7;
+  padding: 5px 8px;
+  background: #0a0c1c;
+}
+#isolates small {
+  display: block;
+  color: #9beadd;
+  margin-bottom: 5px;
+}
+#isolates button.selected {
+  background: #7effde;
+  color: #14132a;
+}
+#lightDesk #lxStrobe.selected {
+  background: #ffbf69;
+  color: #191427;
 }

@@ -39,8 +39,7 @@ function softMap(smoke) {
 }
 // Preserve the safety cooldown and consume each trigger once across scene rebuilds.
 const flashes = flashController();
-let lastPuff = "",
-  lastStrobe = "";
+let lastPuff = "";
 export function clubRig(scene, wash, colors, effects, forest = false) {
   const group = new T.Group();
   scene.add(group);
@@ -252,25 +251,24 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     const blackout = until < 0.68;
     dark += ((blackout ? 0.13 : 1) - dark) * (1 - Math.exp(-dt * 5));
     const downbeat = section !== phrase && bar >= 4 && bar % 4 === 0;
-    const forced = desk.strobeCue && desk.strobeCue !== lastStrobe;
-    lastStrobe = desk.strobeCue;
     const { start, duration } = flashes(
       now,
-      true,
+      !desk.blackout || desk.lxStrobe,
       blackout,
       downbeat && !film && drive > 0.65 && until > 4 && since > 3,
-      forced,
+      desk.lxStrobe,
       0.16,
     );
-    // One shutter for every light, including reflected light in the fog.
-    dim +=
-      ((desk.blackout ? 0 : Number(desk.brightness ?? 100) / 100) - dim) *
-      (1 - Math.exp(-dt * 5));
+    // Fade the main rig while allowing individual groups through blackout.
+    const master = Number(desk.brightness ?? 100) / 100;
+    const output = (on) => (desk.blackout && on ? master : dim);
+    dim += ((desk.blackout ? 0 : master) - dim) * (1 - Math.exp(-dt * 5));
 
     mirror += (+disco - mirror) * fade;
 
     const fans =
       desk.laserHit ||
+      desk.soloLaser ||
       (desk.lasers === "on"
         ? true
         : desk.lasers === "off"
@@ -320,6 +318,11 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       look,
       width,
       dim,
+      headDim: output(desk.soloHeads || desk.white),
+      washDim: output(desk.soloWash || desk.white),
+      laserDim: output(desk.soloLaser || desk.laserHit),
+      fogDim: output(desk.soloFog),
+      blinderDim: output(desk.lxStrobe),
       dark,
       mirror,
       accent,
@@ -340,7 +343,7 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       laserLevel: +desk.laserLevel / 100,
       pan: +desk.pan,
       tilt: +desk.tilt,
-      lasersOff: desk.lasers === "off" && !desk.laserHit,
+      lasersOff: desk.lasers === "off" && !desk.laserHit && !desk.soloLaser,
       white: desk.white,
     };
   }
@@ -397,16 +400,19 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       frame.start,
       frame.duration,
     );
-    const shutter = dim * (rig ? 0.22 + 0.78 * pulse : dark);
+    const gate = rig ? 0.22 + 0.78 * pulse : dark;
+    const shutter = frame.fogDim * gate;
     const fade = 1 - Math.exp(-dt * 5);
-    effects.set(now, mirror, accent, shutter);
-    ball.visible = mirror > 0.05 && dim > 0.05;
+    effects.set(now, mirror, accent, frame.washDim * gate);
+    ball.visible = mirror > 0.05 && frame.washDim > 0.05;
     ball.scale.setScalar(mirror);
     ball.rotation.y = now * 0.72;
     laser.visible = rig ? !!pulse : laserPower > 0.015;
     laser.material.opacity = frame.lasersOff
       ? 0
-      : frame.laserLevel * dim * (rig ? 0.82 * pulse : laserPower * dark);
+      : frame.laserLevel *
+        frame.laserDim *
+        (rig ? 0.82 * pulse : laserPower * dark);
     laser.material.color.copy(colors[slot % 2]);
     if (rave && !frame.white)
       laser.material.color.setHex(slot % 2 ? 0x00ff98 : 0x44eaff);
@@ -439,12 +445,14 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     for (const lens of blinders) {
       lens.visible = pulse > 0;
       lens.material.color.setHex(rig ? 0xffffff : 0xffd697);
-      lens.material.opacity = pulse * 0.85 * dim;
+      lens.material.opacity = pulse * 0.85 * frame.blinderDim;
     }
     wash.set(
       phase,
-      (rig ? pulse : intensity) * frame.washLevel,
-      hit * frame.washLevel,
+      (rig ? pulse : intensity) *
+        frame.washLevel *
+        (forest ? frame.washDim : 1),
+      hit * frame.washLevel * (forest ? frame.washDim : 1),
       rig ? 2 : 1,
     );
     for (const { beam, lens, pool, k, row, target } of heads) {
@@ -477,7 +485,7 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       beam.quaternion.setFromUnitVectors(down, dir.normalize());
       const power =
         frame.beams *
-        dim *
+        frame.headDim *
         (rig
           ? pulse
           : intensity *

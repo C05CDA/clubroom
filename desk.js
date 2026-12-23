@@ -14,7 +14,7 @@ const lightFields = [
   "pan",
   "tilt",
 ];
-const hits = { fogCue: "", strobeCue: "", white: false, laserHit: false };
+const hits = { fogCue: "", lxStrobe: false, white: false, laserHit: false };
 const padLooks = [
   ["Glacier", "fan", "ice", "off", 55, 155],
   ["Orchid", "sweep", "violet", "auto", 90, 115],
@@ -40,6 +40,8 @@ function deskState() {
 }
 function receiveDesk(data) {
   if (!data) return;
+  for (const id of isolates)
+    hits[id] = data.blackout === true && data[id] === true;
   for (const k of lightFields) {
     const el = $(k),
       v = data[k];
@@ -48,9 +50,8 @@ function receiveDesk(data) {
     else if (el.options && Array.from(el.options).some((o) => o.value === v))
       el.value = v;
   }
-  for (const k of ["fogCue", "strobeCue"])
-    if (typeof data[k] === "string") hits[k] = data[k].slice(0, 48);
-  for (const k of ["white", "laserHit"]) hits[k] = data[k] === true;
+  if (typeof data.fogCue === "string") hits.fogCue = data.fogCue.slice(0, 48);
+  for (const k of ["white", "laserHit", "lxStrobe"]) hits[k] = data[k] === true;
 }
 function lxTime() {
   return performance.now() / 1000 + (window.lxOffset || 0);
@@ -138,6 +139,7 @@ $("storeLook").onclick = () => {
   queued = null;
 };
 $("puff").onclick = () => {
+  if ($("blackout").checked) hits.soloFog = true;
   if ($("lighting").value !== "fog") {
     $("lighting").value = "fog";
     resetLights();
@@ -147,18 +149,28 @@ $("puff").onclick = () => {
   $("puff").disabled = true;
   setTimeout(() => ($("puff").disabled = false), 4500);
 };
-$("lxStrobe").onclick = () => {
-  engage();
-  hits.strobeCue = crypto.randomUUID();
-  changed();
-};
+const isolates = ["soloHeads", "soloWash", "soloLaser", "soloFog"];
+function clearIsolates() {
+  for (const id of isolates) hits[id] = false;
+}
+clearIsolates();
+for (const id of isolates) {
+  const btn = $(id);
+  btn.dataset.midi = "LX · Blackout " + btn.textContent;
+  btn.onclick = () => {
+    if (!$("blackout").checked) return;
+    hits[id] = !hits[id];
+    if (id === "soloFog" && hits[id]) $("puff").click();
+    changed();
+  };
+}
 function releaseHits(force = false) {
   queued = null;
   if ($("lightDesk").disabled && force !== true) return;
-  hits.white = hits.laserHit = false;
+  hits.white = hits.laserHit = hits.lxStrobe = false;
   changed();
 }
-for (const k of ["white", "laserHit"]) {
+for (const k of ["white", "laserHit", "lxStrobe"]) {
   const btn = $(k);
   btn.onpointerdown = (e) => {
     btn.setPointerCapture(e.pointerId);
@@ -166,10 +178,14 @@ for (const k of ["white", "laserHit"]) {
     hits[k] = true;
     changed();
   };
-  btn.onlostpointercapture = () => {
-    hits[k] = false;
-    changed();
-  };
+  btn.onpointerup =
+    btn.onpointercancel =
+    btn.onlostpointercapture =
+      () => {
+        if (!hits[k]) return;
+        hits[k] = false;
+        changed();
+      };
   btn.onkeydown = (e) => {
     if (e.key === " " || e.key === "Enter") {
       engage();
@@ -185,11 +201,13 @@ for (const k of ["white", "laserHit"]) {
   };
 }
 $("automatic").onclick = () => {
+  clearIsolates();
   for (const id of lightFields) {
     const el = $(id);
     if (el.type === "checkbox") el.checked = false;
     else el.value = el.defaultValue || "auto";
   }
+  clearIsolates();
   $("operator").value = "auto";
   for (const b of pads) b.classList.remove("selected");
   if (recording) $("storeLook").click();
@@ -212,6 +230,9 @@ $("centerAim").onclick = () => {
   changed();
 };
 $("lightDesk").oninput = (e) => {
+  if (e.target.id === "blackout") clearIsolates();
+  if (e.target.id === "lasers" && $("blackout").checked)
+    hits.soloLaser = e.target.value === "on";
   if (e.target.id !== "quantize") {
     queued = null;
     engage();
@@ -234,7 +255,7 @@ function paintDesk() {
   for (const [i, dot] of [...$("lxBeat").children].entries())
     dot.classList.toggle("lit", !!live && i === step);
   for (const btn of pads) btn.classList.toggle("pending", queued?.btn === btn);
-  for (const id of ["white", "laserHit"])
+  for (const id of ["white", "laserHit", "lxStrobe"])
     $(id).classList.toggle("selected", hits[id]);
   for (const el of $("faders").querySelectorAll("input")) {
     el.nextElementSibling.textContent = el.value;
@@ -245,9 +266,12 @@ function paintDesk() {
   }
   $("aim").style.setProperty("--px", 50 + $("pan").value / 2 + "%");
   $("aim").style.setProperty("--py", 50 + $("tilt").value / 2 + "%");
-  const wait = live ? Math.ceil(f.start + 28 - lxTime()) : 0;
-  $("lxStrobe").disabled = !live || wait > 0;
-  $("lxStrobe").textContent = wait > 0 ? wait + " s" : "Strobe";
+  $("lxStrobe").disabled = !live && !hits.lxStrobe;
+  $("isolates").hidden = !$("blackout").checked;
+  for (const id of isolates) {
+    $(id).classList.toggle("selected", hits[id]);
+    $(id).setAttribute("aria-pressed", String(hits[id]));
+  }
 }
 function deskTick() {
   if ($("lightDesk").disabled) queued = null;
@@ -261,6 +285,9 @@ function deskTick() {
 }
 $("showDialog").onclose = releaseHits;
 window.addEventListener("blur", releaseHits);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseHits();
+});
 $("showDialog").addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || $("lightDesk").disabled)
     return;

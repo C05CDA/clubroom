@@ -62,7 +62,8 @@ Choose **Live show** or **Live show + fog** and open **LX desk** while playing m
 - Set movement, palette, speed, beam spread, fade speed and group levels. Drag on **Aim** to steer the heads. **Store** followed by a pad saves a look on this browser. Master blackout and temporary effects stay out of saved looks.
 - Hold **White** or **Laser** for an accent. **G** fires fog, **B** toggles blackout and **R** returns to automatic choreography. **Compact** keeps the pads on screen. Keyboard shortcuts work inside the desk.
 - **MIDI Learn** maps note buttons and absolute faders to LX controls. White and Laser release on note-off. Mappings last until reload.
-- Strobe cues share a 28-second cooldown. Flashing lights may trigger seizures. Each viewer chooses whether to see strobes and blinders on their own device. Reduced motion keeps the show static.
+- Hold **Strobe** for as long as needed and release to stop. Only automated cues have a 28-second cooldown. The first visit asks about flashes. Change the choice later in the expanded LX desk.
+- **Blackout** reveals independent switches for heads, wash, lasers and fog. Leaving blackout clears the switches. Flashing lights may trigger seizures. Each viewer chooses whether to see strobes and blinders on their own device. Reduced motion keeps the show static.
 
 ## How it works
 

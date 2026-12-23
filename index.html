@@ -289,12 +289,21 @@
           <button id="white">White ↓</button
           ><button id="laserHit">Laser ↓</button
           ><button id="puff">Fog · G</button
-          ><button id="lxStrobe">Strobe</button>
+          ><button id="lxStrobe" title="Hold to strobe">Strobe ↓</button>
         </div>
         <div class="lxRow">
           <label id="lxBlack"
             ><input type="checkbox" id="blackout" />Blackout · B</label
           ><button id="automatic">Auto reset · R</button>
+        </div>
+        <div id="isolates" hidden>
+          <small>Lights on during blackout</small>
+          <div>
+            <button id="soloHeads">Heads</button
+            ><button id="soloWash">Wash</button
+            ><button id="soloLaser">Laser</button
+            ><button id="soloFog">Fog</button>
+          </div>
         </div>
         <small>Hold ↓ pads · Store then choose 1–8 to save</small>
       </fieldset>
@@ -303,9 +312,9 @@
         and blinders on this device</label
       >
       <p>
-        Strobe affects opted-in guests only. The whole rig can flash three times
-        a second for three seconds. Flashing lights can trigger seizures. Leave
-        this off if you are sensitive to flashes.
+        Only opted-in viewers see strobe and blinders. The rig can flash about
+        three times a second for extended periods. Flashing lights can trigger
+        seizures.
       </p>
     </dialog>
     <script src="room.js"></script>
@@ -470,6 +479,29 @@
       <select id="targetControl" aria-label="Mixer control"></select
       ><button id="learn">Learn</button><button id="unmap">Unmap</button>
       <p id="midiStatus" role="status"></p>
+    </dialog>
+    <dialog
+      id="flashChoice"
+      aria-labelledby="flashTitle"
+      aria-describedby="flashInfo"
+    >
+      <small>Clubroom / Visual settings</small>
+      <h2 id="flashTitle">Show flashing lights?</h2>
+      <p id="flashInfo">
+        Strobes and blinders can flash across the entire scene about three times
+        a second for extended periods. Flashing lights can trigger seizures.
+      </p>
+      <p>
+        Keep them off if you’re sensitive or unsure. You can change this anytime
+        in the lighting settings on this device.
+      </p>
+      <p id="motionHint" hidden>
+        Reduced motion is on, so flashes are disabled.
+      </p>
+      <div>
+        <button id="keepDark" autofocus>Keep flashes off</button
+        ><button id="allowFlash">Enable flashes</button>
+      </div>
     </dialog>
     <script src="desk.js"></script>
     <script src="mixer.js"></script>

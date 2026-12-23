@@ -513,7 +513,7 @@ if (DJ) {
       if (
         btn &&
         !btn.matches(":disabled") &&
-        ["laserHit", "white"].includes(btn.id)
+        ["laserHit", "white", "lxStrobe"].includes(btn.id)
       )
         btn.onkeyup();
       return;
@@ -542,7 +542,7 @@ if (DJ) {
     }
     const el = bindings.get(address);
     if (!el || el.matches(":disabled")) return;
-    if (type === 144 && ["laserHit", "white"].includes(el.id))
+    if (type === 144 && ["laserHit", "white", "lxStrobe"].includes(el.id))
       el.onkeydown({ key: "Enter" });
     else if (type === 144) el.click();
     else {

@@ -207,7 +207,8 @@
   // rolling window. Lighting frames use host monotonic time, not wall time.
   const seconds = () =>
     globalThis.performance?.now() / 1000 || Date.now() / 1000;
-  let nextProbe = 0;
+  let nextProbe = 0,
+    releaseAt = Infinity;
   const samples = [];
   window.sendLX = () => {
     if (!live || operator !== me) return;
@@ -215,6 +216,10 @@
   };
   function tick() {
     if (!live) return;
+    if (!joining && operator !== me && seconds() > releaseAt) {
+      releaseAt = Infinity;
+      window.releaseHits?.(true);
+    }
     if (joining) {
       if (seconds() >= nextProbe) {
         send(upstream, { probe: seconds() });
@@ -306,7 +311,10 @@
         p.x = (index % 2 ? -1 : 1) * (0.9 + 0.74 * Math.floor(index / 2));
       }
       entry.player = p;
-      if (link.peer === operator) applyLights(v.lights);
+      if (link.peer === operator && v.lights) {
+        applyLights(v.lights);
+        releaseAt = seconds() + 0.8;
+      }
     });
     function remove() {
       if (links.get(link.peer) !== entry) return;

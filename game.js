@@ -57,3 +57,45 @@ addEventListener("keydown", (e) => {
     fullState();
   }
 });
+
+// Consent belongs to this browser, including when opening an invitation.
+(() => {
+  const key = "clubroom.flashChoice.v1";
+  const prompt = $("flashChoice"),
+    toggle = $("flashes");
+  let choice;
+  try {
+    choice = localStorage.getItem(key);
+  } catch {}
+  function apply() {
+    toggle.checked = choice === "on" && !reduceMotion.matches;
+    $("allowFlash").disabled = reduceMotion.matches;
+    $("motionHint").hidden = !reduceMotion.matches;
+  }
+  function save(on) {
+    choice = on && !reduceMotion.matches ? "on" : "off";
+    try {
+      localStorage.setItem(key, choice);
+    } catch {}
+    apply();
+  }
+  toggle.onchange = () => save(toggle.checked);
+  $("keepDark").onclick = () => {
+    save(false);
+    prompt.close();
+  };
+  $("allowFlash").onclick = () => {
+    save(true);
+    prompt.close();
+  };
+  prompt.oncancel = () => save(false);
+  reduceMotion.addEventListener("change", apply);
+  addEventListener("storage", (e) => {
+    if (e.key === key || e.key === null) {
+      choice = e.newValue;
+      apply();
+    }
+  });
+  apply();
+  if (choice !== "off" && choice !== "on") prompt.showModal();
+})();

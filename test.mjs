@@ -145,13 +145,11 @@ console.log(
 
 import { flashAt } from "./strobe.mjs";
 const manual = flashController();
-const scheduled = manual(10, true, false, false, true, 0.16);
-assert.equal(scheduled.rig, false);
-assert.equal(flashAt(10.2, true, scheduled.start, scheduled.duration).pulse, 1);
-assert.equal(
-  flashAt(10.2, false, scheduled.start, scheduled.duration).pulse,
-  0,
-);
-assert.equal(manual(17, true, false, false, true).rig, false);
-assert.equal(manual(39, true, false, false, true).rig, true);
-console.log("Timed LX cue, local opt-out and manual cooldown passed.");
+const held = manual(10, true, true, false, true);
+assert.equal(held.pulse, 1);
+assert.deepEqual(manual(70, true, false, false, true).start, held.start);
+assert.equal(flashAt(10.01, false, held.start, held.duration).pulse, 0);
+assert.equal(manual(70.01, true, false).rig, false);
+assert.equal(manual(70.02, true, true, false, true).pulse, 1);
+assert.equal(manual(70.03, false, false, false, true).rig, false);
+console.log("Held strobe, blackout, release, retrigger and opt-out passed.");

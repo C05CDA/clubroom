@@ -1,5 +1,7 @@
-// One draw on the return from a blackout. Both cues share a cooldown.
+// One draw on the return from a blackout. Only automated cues share a cooldown.
 export function flashController(random = Math.random) {
+  let held = false,
+    origin = -Infinity;
   let armed = false,
     start = -Infinity,
     duration = 0;
@@ -8,14 +10,28 @@ export function flashController(random = Math.random) {
     enabled,
     blackout,
     downbeat = false,
-    forced = false,
+    manual = false,
     lead = 0,
   ) => {
+    // A negative duration travels over the wire until the operator releases.
+    if (enabled && manual) {
+      if (!held && time - origin >= 0.34) origin = time;
+      held = true;
+      armed = false;
+      start = time;
+      duration = 0;
+      return {
+        start: origin,
+        duration: -1,
+        ...flashAt(time, true, origin, -1),
+      };
+    }
+    held = false;
     const returned = armed && !blackout;
     armed = enabled && blackout;
     if (!enabled || blackout) duration = 0;
     else if (time - start >= 28) {
-      if (forced || (returned && random() < 0.4)) {
+      if (returned && random() < 0.4) {
         start = time + lead;
         duration = 3;
       } else if (!returned && downbeat) {
@@ -28,8 +44,8 @@ export function flashController(random = Math.random) {
 }
 export function flashAt(time, enabled, start, duration) {
   const age = time - start;
-  const active = enabled && age >= 0 && age < duration;
-  const rig = active && duration === 3;
+  const active = enabled && age >= 0 && (duration === -1 || age < duration);
+  const rig = active && (duration === -1 || duration === 3);
   const pulse = rig
     ? +(age % 0.34 < 0.085)
     : active
