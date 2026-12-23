@@ -56,11 +56,17 @@ In a desktop Web MIDI browser (Chrome or Edge), connect a controller and open MI
 
 ### Lighting desk
 
-The DJ or assigned light jockey can override movement, palette, speed, brightness and laser mode, fade the rig to black or trigger fog. Use Live show or Live show + fog, then open Settings in the lighting panel. Fog burst also selects fog mode. Reset overrides resumes automatic choreography. Each listener keeps control of flash consent and reduced motion.
+Choose **Live show** or **Live show + fog** and open **LX desk** while playing music. The DJ can assign a guest from **Floor → Give lights**. Only one person operates the show at a time.
+
+- Launch scenes with **1–8** instantly, on the next beat or on the next four-beat bar. A dashed border marks a queued scene. Timing follows the leading deck's beat grid. Use **Beat here** to correct its downbeat.
+- Set movement, palette, speed, beam spread, fade speed and group levels. Drag on **Aim** to steer the heads. **Store** followed by a pad saves a look on this browser. Master blackout and temporary effects stay out of saved looks.
+- Hold **White** or **Laser** for an accent. **G** fires fog, **B** toggles blackout and **R** returns to automatic choreography. **Compact** keeps the pads on screen. Keyboard shortcuts work inside the desk.
+- **MIDI Learn** maps note buttons and absolute faders to LX controls. White and Laser release on note-off. Mappings last until reload.
+- Strobe cues share a 28-second cooldown. Flashing lights may trigger seizures. Each viewer chooses whether to see strobes and blinders on their own device. Reduced motion keeps the show static.
 
 ## How it works
 
-The site is static. PeerJS Cloud coordinates introductions and Google STUN helps browsers discover routes. WebRTC connects each guest directly to the DJ. The DJ sends an Opus stream before local effects. Each listener applies their own directional filters, speaker and subwoofer models, reflections and reverb. The soundtrack and avatar poses are live. Lighting uses the DJ's cue timing and local audio analysis. Latency, random effects and playback timing vary between devices.
+The site is static. PeerJS Cloud coordinates introductions and Google STUN helps browsers discover routes. WebRTC connects each guest directly to the DJ. The DJ sends an Opus stream before local effects. Each listener applies their own directional filters, speaker and subwoofer models, reflections and reverb. The soundtrack and avatar poses are live. The DJ browser generates one lighting timeline, including automatic changes, fog and flash decisions. Guests estimate the host clock from round trips and advance the received fixture phase between updates. Network delay, frame rate and WebRTC audio buffering can still affect perceived timing.
 
 This is a small, ephemeral room for trusted friends, limited to a DJ and seven guests. There is no account system or permanent room. The DJ uploads a separate stream per guest. Invite links are bearer links. Peers can learn network addresses and recipients can record audio. The app does not upload tracks to GitHub or the signaling service. Camera tracking is optional and local. See [credits](acoustics/NOTICE.md).
 

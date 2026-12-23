@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="game.css" />
+    <link rel="stylesheet" href="lx.css" />
   </head>
   <body>
     <div id="badge">
@@ -42,7 +43,7 @@
           <option value="show">Live show</option>
           <option value="fog" selected>Live show + fog</option>
         </select>
-        <button id="showOptions" hidden>Auto • Settings</button>
+        <button id="showOptions" hidden>LX desk</button>
       </div>
       <div id="stick" aria-label="Drag to walk" role="group"><span></span></div>
       <aside>
@@ -145,68 +146,166 @@
     </dialog>
     <dialog id="showDialog" aria-labelledby="showTitle">
       <form method="dialog"><button style="float: right">Done ×</button></form>
-      <h2 id="showTitle">Light jockey</h2>
-      <label
-        >Lighting style
-        <select id="operator">
-          <option value="auto">Auto</option>
-          <option value="underground">Underground</option>
-          <option value="festival">Festival</option>
-          <option value="disco">Disco</option>
-          <option value="cinematic">Cinematic</option>
-        </select></label
-      >
+      <button id="lxCompact">Compact</button
+      ><button id="lxMidi">MIDI Learn</button>
+      <h2 id="showTitle">LX / LIVE</h2>
+      <div id="lxStrip">
+        <span id="lxBeat"><i></i><i></i><i></i><i></i></span
+        ><output id="lxStatus">Standby</output>
+      </div>
       <fieldset id="lightDesk">
-        <label
-          >Movement<select id="pattern">
-            <option value="auto">Auto</option>
-            <option>fan</option>
-            <option>cross</option>
-            <option>sweep</option>
-            <option>canopy</option>
-            <option>chase</option>
-          </select></label
-        >
-        <label
-          >Palette<select id="gels">
-            <option value="auto">Auto</option>
-            <option value="ice">Ice blue</option>
-            <option value="cherry">Crimson</option>
-            <option value="sun">Amber</option>
-            <option value="lime">Acid green</option>
-            <option value="violet">Ultraviolet</option>
-          </select></label
-        >
-        <label
-          >Lasers<select id="lasers">
-            <option value="auto">Auto</option>
-            <option>on</option>
-            <option>off</option>
-          </select></label
-        >
-        <label
-          >Speed<input type="range" min="25" max="200" value="100" id="speed"
-        /></label>
-        <label
-          >Brightness<input
-            type="range"
-            min="0"
-            max="100"
-            value="100"
-            id="brightness"
-        /></label>
-        <label><input type="checkbox" id="blackout" /> Fade to black</label>
-        <button id="puff">Fog burst</button>
-        <button id="automatic">Reset overrides</button>
+        <div class="lxRow">
+          <b>Scenes</b
+          ><select id="quantize" aria-label="Launch timing">
+            <option value="0">Instant</option>
+            <option value="1">Next beat</option>
+            <option value="4">Next bar</option></select
+          ><button id="storeLook" title="Save current settings to a scene pad">
+            Store
+          </button>
+        </div>
+        <div id="pads"></div>
+        <div id="lxSelectors">
+          <label
+            >Style
+            <select id="operator">
+              <option value="auto">Auto</option>
+              <option value="underground">Underground</option>
+              <option value="festival">Festival</option>
+              <option value="disco">Disco</option>
+              <option value="cinematic">Cinematic</option>
+            </select></label
+          >
+          <label
+            >Movement<select id="pattern">
+              <option value="auto">Auto</option>
+              <option>fan</option>
+              <option>cross</option>
+              <option>sweep</option>
+              <option>canopy</option>
+              <option>chase</option>
+            </select></label
+          >
+          <label
+            >Palette<select id="gels">
+              <option value="auto">Auto</option>
+              <option value="ice">Ice blue</option>
+              <option value="cherry">Crimson</option>
+              <option value="sun">Amber</option>
+              <option value="lime">Acid green</option>
+              <option value="violet">Ultraviolet</option>
+            </select></label
+          >
+          <label
+            >Lasers<select id="lasers">
+              <option value="auto">Auto</option>
+              <option>on</option>
+              <option>off</option>
+            </select></label
+          >
+        </div>
+        <div id="lxMix">
+          <div id="faders">
+            <label
+              >Master<input
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                id="brightness"
+              /><output>100</output></label
+            ><label
+              >Speed<input
+                type="range"
+                min="0"
+                max="200"
+                value="100"
+                id="speed"
+              /><output>100</output></label
+            ><label
+              >Heads<input
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                id="beams"
+              /><output>100</output></label
+            ><label
+              >Spread<input
+                type="range"
+                min="15"
+                max="200"
+                value="100"
+                id="width"
+              /><output>100</output></label
+            ><label
+              >Wash<input
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                id="wash"
+              /><output>100</output></label
+            ><label
+              >Fade<input
+                type="range"
+                min="10"
+                max="300"
+                value="100"
+                id="fade"
+              /><output>100</output></label
+            ><label
+              >Laser<input
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                id="laserLevel"
+              /><output>100</output></label
+            >
+          </div>
+          <div>
+            <button id="aim" aria-label="Drag to aim moving heads">
+              <span>AIM</span></button
+            ><button id="centerAim">Center</button
+            ><input
+              id="pan"
+              type="range"
+              min="-100"
+              max="100"
+              value="0"
+              hidden
+            /><input
+              id="tilt"
+              type="range"
+              min="-100"
+              max="100"
+              value="0"
+              hidden
+            />
+          </div>
+        </div>
+        <div id="lxHits">
+          <button id="white">White ↓</button
+          ><button id="laserHit">Laser ↓</button
+          ><button id="puff">Fog · G</button
+          ><button id="lxStrobe">Strobe</button>
+        </div>
+        <div class="lxRow">
+          <label id="lxBlack"
+            ><input type="checkbox" id="blackout" />Blackout · B</label
+          ><button id="automatic">Auto reset · R</button>
+        </div>
+        <small>Hold ↓ pads · Store then choose 1–8 to save</small>
       </fieldset>
       <label
-        ><input id="flashes" type="checkbox" autocomplete="off" /> Enable
-        full-rig strobe and blinders</label
+        ><input id="flashes" type="checkbox" autocomplete="off" /> Show strobe
+        and blinders on this device</label
       >
       <p>
-        The whole rig can flash three times a second for three seconds. Flashing
-        lights can trigger seizures. Leave this off if you are sensitive to
-        flashes.
+        Strobe affects opted-in guests only. The whole rig can flash three times
+        a second for three seconds. Flashing lights can trigger seizures. Leave
+        this off if you are sensitive to flashes.
       </p>
     </dialog>
     <script src="room.js"></script>

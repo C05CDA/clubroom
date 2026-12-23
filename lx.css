@@ -1,0 +1,305 @@
+#showDialog {
+  width: min(454px, 97vw);
+  margin: auto 1vw auto auto;
+  padding: 14px;
+  background: #111426f7;
+  color: #e3e9ff;
+  max-height: 96dvh;
+  border: 1px solid #576187;
+  box-shadow: 0 12px 48px #030417a8;
+  font: 12px monospace;
+}
+#showDialog::backdrop {
+  background: transparent;
+}
+#showTitle {
+  margin: 0 0 7px;
+  font: italic 900 20px monospace;
+  color: #74ffdf;
+}
+#lxStrip,
+.lxRow,
+#lxBeat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#lxBeat i {
+  width: 13px;
+  height: 7px;
+  background: #414862;
+}
+#lxBeat .lit {
+  background: #75ffdb;
+  box-shadow: 0 0 8px #65ffd5;
+}
+#lxBeat i:first-child.lit {
+  background: #ffbb74;
+}
+#lxStrip {
+  color: #aab8e3;
+  font-size: 11px;
+}
+#lightDesk {
+  padding: 0;
+  margin: 13px 0 8px;
+  border: 0;
+  min-width: 0;
+}
+#lightDesk button,
+#lightDesk select,
+#lxBlack {
+  height: 32px;
+  padding: 5px 7px;
+  font: bold 11px monospace;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  border: 1px solid #474f70;
+  background: #242a46;
+  box-shadow: none;
+  border-radius: 4px;
+  width: auto;
+  touch-action: none;
+  user-select: none;
+}
+#lightDesk button:hover {
+  border-color: #cff;
+}
+#lightDesk button:disabled {
+  opacity: 0.52;
+}
+#lightDesk .selected,
+#lightDesk button:active {
+  background: #77f5da;
+  color: #11152b;
+}
+.lxRow {
+  justify-content: space-between;
+}
+.lxRow b {
+  margin-right: auto;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+#pads,
+#lxHits,
+#lxSelectors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 0;
+}
+#pads button {
+  height: 46px;
+  display: grid;
+  text-align: left;
+  border-top: 3px solid var(--pad);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--pad) 19%, #13172c),
+    #1a1e35
+  );
+  --pad: #65dcff;
+}
+#pads button:nth-child(2),
+#pads button:nth-child(7) {
+  --pad: #da88ff;
+}
+#pads button:nth-child(3) {
+  --pad: #aeff59;
+}
+#pads button:nth-child(4),
+#pads button:nth-child(8) {
+  --pad: #ffb357;
+}
+#pads button:nth-child(5) {
+  --pad: #ff4d68;
+}
+#pads small {
+  font-size: 10px;
+  color: inherit;
+  opacity: 0.72;
+}
+#pads button.selected {
+  background: var(--pad);
+}
+#pads button.pending {
+  outline: 2px dashed white;
+}
+#lxSelectors label {
+  display: grid;
+  gap: 4px;
+  justify-content: stretch;
+  font-size: 10px;
+  color: #a8b4d8;
+}
+#lxSelectors select {
+  min-width: 0;
+  width: 100%;
+  text-transform: capitalize;
+  color: white;
+  padding: 2px;
+}
+#lxMix {
+  display: grid;
+  grid-template-columns: 1fr 30%;
+  gap: 16px;
+  margin: 8px 0;
+}
+#faders label {
+  display: grid;
+  grid-template-columns: 48px 1fr 24px;
+  gap: 5px;
+  height: 20px;
+  font-size: 11px;
+}
+#faders input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#faders output {
+  color: #7dffde;
+  text-align: right;
+}
+#lightDesk #aim {
+  position: relative;
+  width: 100%;
+  height: 130px;
+  overflow: hidden;
+  cursor: crosshair;
+  color: #aebcdf;
+  background:
+    linear-gradient(90deg, transparent 49%, #596387 50%, transparent 51%),
+    linear-gradient(transparent 49%, #596387 50%, transparent 51%), #0b1021;
+}
+#aim:after {
+  content: "";
+  position: absolute;
+  left: var(--px, 50%);
+  top: var(--py, 50%);
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #7effe2;
+  box-shadow: 0 0 15px #70ffd9;
+}
+#aim span {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+}
+#lightDesk #centerAim {
+  width: 100%;
+  margin-top: 5px;
+}
+#lxHits button {
+  height: 42px;
+}
+#lightDesk #lxBlack {
+  justify-content: center;
+  flex: 1;
+  color: #ff9eae;
+}
+#lxBlack:has(:checked) {
+  background: #891945 !important;
+  color: white !important;
+}
+#lightDesk > small {
+  font-size: 10px;
+  display: block;
+  margin: 5px 0;
+  letter-spacing: 0.3px;
+}
+#showDialog p {
+  font-size: 11px;
+  line-height: 1.35;
+  margin: 5px 0;
+}
+#showDialog > label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#lightDesk:disabled {
+  display: none;
+}
+@media (max-height: 740px) {
+  #showDialog {
+    padding: 10px;
+  }
+  #pads button {
+    height: 38px;
+  }
+  #faders label {
+    height: 16px;
+  }
+  #lightDesk #aim {
+    height: 108px;
+  }
+  #lxHits button {
+    height: 32px;
+  }
+}
+#lxMidi,
+#lxCompact {
+  float: right;
+  font-size: 11px;
+  padding: 8px;
+  margin-right: 5px;
+}
+#showDialog.compact {
+  margin: auto 1vw 1vh auto;
+}
+#showDialog.compact :is(#lxSelectors, #lxMix, #lightDesk > small),
+#showDialog.compact > p,
+#showDialog.compact > label {
+  display: none;
+}
+#showDialog.compact #pads button {
+  height: 36px;
+}
+#showDialog.compact #lxHits button {
+  height: 32px;
+}
+#showDialog.compact #lightDesk {
+  margin: 8px 0 0;
+}
+#showDialog.compact #lxStrobe {
+  visibility: hidden;
+}
+#showDialog input[type="checkbox"] {
+  appearance: auto;
+  min-width: 16px;
+  height: 16px;
+  accent-color: #73ffde;
+}
+#showDialog input[type="checkbox"]:before {
+  display: none;
+}
+#showDialog.compact #lxHits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#showDialog.compact #lxStrobe {
+  display: none;
+}
+#lxSelectors label {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 480px) {
+  #showDialog {
+    width: 98vw;
+    max-width: 98vw;
+    padding: 10px;
+  }
+  #showDialog #showTitle {
+    font-size: 15px;
+    line-height: 32px;
+  }
+  #lxCompact,
+  #lxMidi {
+    padding: 7px 5px;
+  }
+}

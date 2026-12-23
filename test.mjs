@@ -142,3 +142,16 @@ assert.deepEqual(routes("bar", 15, 24)[0].slice(0, 3), [9, 2, 24.5]);
 console.log(
   "Local speaker channels, reflection counts and doorway spill passed.",
 );
+
+import { flashAt } from "./strobe.mjs";
+const manual = flashController();
+const scheduled = manual(10, true, false, false, true, 0.16);
+assert.equal(scheduled.rig, false);
+assert.equal(flashAt(10.2, true, scheduled.start, scheduled.duration).pulse, 1);
+assert.equal(
+  flashAt(10.2, false, scheduled.start, scheduled.duration).pulse,
+  0,
+);
+assert.equal(manual(17, true, false, false, true).rig, false);
+assert.equal(manual(39, true, false, false, true).rig, true);
+console.log("Timed LX cue, local opt-out and manual cooldown passed.");

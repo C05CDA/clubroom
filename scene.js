@@ -756,7 +756,7 @@ let dirty = false;
 window.lightShow = (enabled, dt, attack, energy, hit, fog, state) => {
   if (!rig) return;
   rig(enabled, dt, attack, energy, hit, fog, state);
-  for (const { beam } of beams) beam.visible = !enabled;
+  for (const { beam } of beams) beam.visible = !enabled || !!state?.staticView;
   dirty = true;
 };
 window.flushScene = () => {

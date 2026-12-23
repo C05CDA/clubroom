@@ -495,8 +495,10 @@ if (DJ) {
 }
 
 // Learn absolute MIDI CCs and note-on buttons. No SysEx or device-specific driver.
-if (DJ) {
-  const controls = Array.from(document.querySelectorAll("[data-midi]"));
+{
+  const controls = Array.from(document.querySelectorAll("[data-midi]")).filter(
+    (el) => DJ || el.closest("#lightDesk"),
+  );
   const chooser = $("targetControl");
   const bindings = new Map();
   let access,
@@ -506,7 +508,17 @@ if (DJ) {
   function midiMessage({ data: [status, key, value] }) {
     const type = status & 240;
     const pitch = type === 224;
-    if (!pitch && type !== 176 && (type !== 144 || !value)) return;
+    if (type === 128 || (type === 144 && !value)) {
+      const btn = bindings.get(144 + (status & 15) + "-" + key);
+      if (
+        btn &&
+        !btn.matches(":disabled") &&
+        ["laserHit", "white"].includes(btn.id)
+      )
+        btn.onkeyup();
+      return;
+    }
+    if (!pitch && type !== 176 && type !== 144) return;
     const address = status + "-" + (pitch ? "pitch" : key);
     if (learning) {
       const el = $(chooser.value);
@@ -529,8 +541,10 @@ if (DJ) {
       return;
     }
     const el = bindings.get(address);
-    if (!el) return;
-    if (type === 144) el.click();
+    if (!el || el.matches(":disabled")) return;
+    if (type === 144 && ["laserHit", "white"].includes(el.id))
+      el.onkeydown({ key: "Enter" });
+    else if (type === 144) el.click();
     else {
       el.value =
         Number(el.min || 0) +
@@ -542,6 +556,10 @@ if (DJ) {
   $("midi").onclick = () => {
     $("mapping").showModal();
     msg("Choose a control and press Learn. Mappings last until reload.");
+  };
+  $("lxMidi").onclick = () => {
+    $("midi").onclick();
+    chooser.value = "lxPad0";
   };
   $("learn").onclick = async () => {
     if (!navigator.requestMIDIAccess)
@@ -618,7 +636,7 @@ function focusRack(view) {
   x = view === "A" ? 0.97 : view === "B" ? -0.97 : 0;
   z = view === "Crowd" ? 1.04 : view === "All" ? 1.08 : 1.78;
   yaw = Math.PI;
-  pitch = view === "Crowd" ? -0.17 : view === "All" ? -0.79 : -1.20;
+  pitch = view === "Crowd" ? -0.17 : view === "All" ? -0.79 : -1.2;
   for (const button of $("angles").children)
     button.setAttribute("aria-pressed", button.textContent === view);
   update();

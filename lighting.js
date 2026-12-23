@@ -1,4 +1,4 @@
-import { flashController } from "./strobe.mjs";
+import { flashController, flashAt } from "./strobe.mjs";
 import * as T from "three";
 
 // A short repeating cue sheet. Changes land on eight-beat boundaries.
@@ -37,6 +37,10 @@ function softMap(smoke) {
   }
   return new T.CanvasTexture(canvas);
 }
+// Preserve the safety cooldown and consume each trigger once across scene rebuilds.
+const flashes = flashController();
+let lastPuff = "",
+  lastStrobe = "";
 export function clubRig(scene, wash, colors, effects, forest = false) {
   const group = new T.Group();
   scene.add(group);
@@ -136,7 +140,7 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     lens.scale.setScalar(2.6);
     return lens;
   });
-  const flashes = flashController();
+
   let lastJet = -30,
     laserPower = 0,
     mirror = 0,
@@ -145,7 +149,6 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
   const goal = new T.Color();
   let oldBeat = 0,
     motionBeat = 0,
-    lastPuff = "",
     dim = 1;
   let beat = 0,
     period = 0.5,
@@ -154,30 +157,18 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     baseline = 0,
     burst = -20,
     phrase = -1;
-  return function run(
-    enabled,
-    dt,
-    attack,
-    energy,
-    hit,
-    fog,
-    {
+
+  function conduct(dt, attack, energy, hit, fog, state) {
+    const {
       desk = {},
       style = "auto",
-      flash = false,
       grid,
       relative = 1,
       until = Infinity,
       since = Infinity,
-    } = {},
-  ) {
-    group.visible = enabled;
-    if (!enabled) {
-      flashes(now, false, false);
-      wash.w = 0;
-      return;
-    }
-    now += dt;
+    } = state;
+    now = performance.now() / 1000;
+    const rate = state.rate || 1 / period;
     // Follow kick timing without snapping fixtures on syncopated hits.
     if (attack) {
       let interval = now - last;
@@ -244,11 +235,16 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       violet: [0x9021ff, 0xff42ff],
     }[desk.gels];
     if (palette) [a, b] = palette;
+    if (desk.white) {
+      a = b = 0xffffff;
+    }
+    width *= Number(desk.width ?? 100) / 100;
     const delta = beat - oldBeat;
     motionBeat +=
       Math.abs(delta) > 2 ? 0 : (delta * Number(desk.speed ?? 100)) / 100;
     oldBeat = beat;
-    const fade = 1 - Math.exp(-dt * (film ? 0.62 : 3));
+    const fade =
+      1 - Math.exp((-dt * (film ? 0.62 : 3) * 100) / Number(desk.fade || 100));
     colors[0].lerp(goal.setHex(a), fade);
     colors[1].lerp(goal.setHex(b), fade);
     const phase = (motionBeat * Math.PI) / (film ? 16 : 4);
@@ -256,37 +252,164 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     const blackout = until < 0.68;
     dark += ((blackout ? 0.13 : 1) - dark) * (1 - Math.exp(-dt * 5));
     const downbeat = section !== phrase && bar >= 4 && bar % 4 === 0;
-    const { rig, pulse } = flashes(
+    const forced = desk.strobeCue && desk.strobeCue !== lastStrobe;
+    lastStrobe = desk.strobeCue;
+    const { start, duration } = flashes(
       now,
-      flash,
+      true,
       blackout,
       downbeat && !film && drive > 0.65 && until > 4 && since > 3,
+      forced,
+      0.16,
     );
     // One shutter for every light, including reflected light in the fog.
     dim +=
       ((desk.blackout ? 0 : Number(desk.brightness ?? 100) / 100) - dim) *
       (1 - Math.exp(-dt * 5));
-    const shutter = dim * (rig ? 0.22 + 0.78 * pulse : dark);
+
     mirror += (+disco - mirror) * fade;
-    ball.visible = mirror > 0.05;
-    ball.scale.setScalar(mirror);
-    ball.rotation.y = now * 0.72;
+
     const fans =
-      desk.lasers === "on"
+      desk.laserHit ||
+      (desk.lasers === "on"
         ? true
         : desk.lasers === "off"
           ? false
           : !film &&
             !disco &&
-            (rave || slot === 3 || slot === 6 || build > 0.3);
+            (rave || slot === 3 || slot === 6 || build > 0.3));
     laserPower += ((fans ? 0.33 + 0.45 * drive : 0) - laserPower) * fade;
+    if (
+      fog &&
+      now - lastJet > 17 &&
+      (drop > 0.8 || (rave && downbeat && drive > 0.65))
+    )
+      lastJet = now;
+    accent += ((look === "chase" || rave ? 1 : 0.22) - accent) * fade;
+
+    if (section !== phrase) {
+      phrase = section;
+      if (section % 4 === 0 && now - burst > 13 && drive > 0.25 && fog)
+        burst = now;
+    }
+    if (
+      fog &&
+      now - burst > 13 &&
+      (burst < 0 || (attack && energy > baseline * 1.25)) &&
+      drive > 0.7
+    )
+      burst = now;
+    if (fog && desk.fogCue && desk.fogCue !== lastPuff) {
+      lastPuff = desk.fogCue;
+      lastJet = burst = now;
+    }
+    if (!fog) burst = -20;
+    const intensity =
+      (0.18 + 0.65 * drive + 0.17 * hit + 0.28 * drop) * lift * dark;
+
+    return {
+      now,
+      beat,
+      rate,
+      phase,
+      velocity:
+        (((rate * Number(desk.speed ?? 100)) / 100) * Math.PI) /
+        (film ? 16 : 4),
+      a: colors[0].getHex(),
+      b: colors[1].getHex(),
+      look,
+      width,
+      dim,
+      dark,
+      mirror,
+      accent,
+      start: Number.isFinite(start) ? start : -100,
+      duration,
+      laserPower,
+      slot,
+      rave,
+      build,
+      drive,
+      hit,
+      intensity,
+      fog,
+      lastJet,
+      burst,
+      beams: +desk.beams / 100,
+      washLevel: +desk.wash / 100,
+      laserLevel: +desk.laserLevel / 100,
+      pan: +desk.pan,
+      tilt: +desk.tilt,
+      lasersOff: desk.lasers === "off" && !desk.laserHit,
+      white: desk.white,
+    };
+  }
+  return function run(enabled, dt, attack, energy, hit, fog, state = {}) {
+    group.visible = enabled && !state.staticView;
+    if (!enabled) {
+      wash.w = 0;
+      if (!window.guestMode) window.lxFrame = null;
+      return;
+    }
+    const frame = window.guestMode
+      ? state.frame
+      : conduct(dt, attack, energy, hit, fog, state);
+    if (!frame) {
+      group.visible = false;
+      wash.w = 0;
+      return;
+    }
+    if (!window.guestMode) window.lxFrame = frame;
+    if (state.staticView) {
+      wash.w = 0;
+      return;
+    }
+    const elapsed = window.guestMode
+      ? Math.max(0, Math.min(0.5, state.hostTime - frame.now))
+      : 0;
+    const {
+      look,
+      width,
+      dim,
+      dark,
+      mirror,
+      accent,
+      laserPower,
+      slot,
+      rave,
+      build,
+      drive,
+      intensity,
+      lastJet,
+      burst,
+    } = frame;
+    const now = frame.now + elapsed,
+      phase = frame.phase + elapsed * frame.velocity;
+    hit = frame.hit;
+    fog = frame.fog;
+    if (window.guestMode) {
+      colors[0].setHex(frame.a);
+      colors[1].setHex(frame.b);
+    }
+    const { rig, pulse } = flashAt(
+      now,
+      state.flash && (!window.guestMode || state.hostTime - frame.now < 0.5),
+      frame.start,
+      frame.duration,
+    );
+    const shutter = dim * (rig ? 0.22 + 0.78 * pulse : dark);
+    const fade = 1 - Math.exp(-dt * 5);
+    effects.set(now, mirror, accent, shutter);
+    ball.visible = mirror > 0.05 && dim > 0.05;
+    ball.scale.setScalar(mirror);
+    ball.rotation.y = now * 0.72;
     laser.visible = rig ? !!pulse : laserPower > 0.015;
-    laser.material.opacity =
-      desk.lasers === "off"
-        ? 0
-        : dim * (rig ? 0.82 * pulse : laserPower * dark);
+    laser.material.opacity = frame.lasersOff
+      ? 0
+      : frame.laserLevel * dim * (rig ? 0.82 * pulse : laserPower * dark);
     laser.material.color.copy(colors[slot % 2]);
-    if (rave) laser.material.color.setHex(slot % 2 ? 0x00ff98 : 0x44eaff);
+    if (rave && !frame.white)
+      laser.material.color.setHex(slot % 2 ? 0x00ff98 : 0x44eaff);
     for (let i = 0; i < 22; i++) {
       const side = i < 11 ? -1 : 1,
         u = ((i % 11) - 5) / 5;
@@ -300,12 +423,6 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
     }
     points.needsUpdate = true;
 
-    if (
-      fog &&
-      now - lastJet > 17 &&
-      (drop > 0.8 || (rave && downbeat && drive > 0.65))
-    )
-      lastJet = now;
     for (let i = 0; i < jets.length; i++) {
       const p = jets[i],
         age = now - lastJet - (i >> 1) * 0.056;
@@ -324,28 +441,12 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       lens.material.color.setHex(rig ? 0xffffff : 0xffd697);
       lens.material.opacity = pulse * 0.85 * dim;
     }
-    accent += ((look === "chase" || rave ? 1 : 0.22) - accent) * fade;
-    effects.set(now, mirror, accent, shutter);
-    if (section !== phrase) {
-      phrase = section;
-      if (section % 4 === 0 && now - burst > 13 && drive > 0.25 && fog)
-        burst = now;
-    }
-    if (
-      fog &&
-      now - burst > 13 &&
-      (burst < 0 || (attack && energy > baseline * 1.25)) &&
-      drive > 0.7
-    )
-      burst = now;
-    if (fog && desk.fogCue && desk.fogCue !== lastPuff) {
-      lastPuff = desk.fogCue;
-      burst = now;
-    }
-    if (!fog) burst = -20;
-    const intensity =
-      (0.18 + 0.65 * drive + 0.17 * hit + 0.28 * drop) * lift * dark;
-    wash.set(phase, rig ? pulse : intensity, hit, rig ? 2 : 1);
+    wash.set(
+      phase,
+      (rig ? pulse : intensity) * frame.washLevel,
+      hit * frame.washLevel,
+      rig ? 2 : 1,
+    );
     for (const { beam, lens, pool, k, row, target } of heads) {
       const u = k / 4;
       const swing = Math.sin(phase + row * 0.63);
@@ -363,6 +464,8 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       } else x *= 0.58 + 0.42 * swing;
       x *= 1 - 0.88 * build;
       if (row) z = beam.position.z + 3 * swing;
+      x += frame.pan * 0.09;
+      z += frame.tilt * 0.1;
       target.lerp(
         dir.set(x, 0.03, z),
         1 - Math.exp(-dt * (1.9 + drive * 2 + build * 5)),
@@ -373,6 +476,7 @@ gl_FragColor=vec4(c*(.36+.64*step(.12,min(fract(p.x),fract(p.y)))),1.);}`,
       beam.scale.set(radius, dir.length(), radius);
       beam.quaternion.setFromUnitVectors(down, dir.normalize());
       const power =
+        frame.beams *
         dim *
         (rig
           ? pulse

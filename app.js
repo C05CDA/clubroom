@@ -652,10 +652,11 @@ function animate(time) {
       Math.round(10 * Math.min(1, energy * 0.75 + hit * 0.44)) * 10 + "%",
     );
   }
+  window.deskTick?.();
   if (
     r.id === "club" &&
     (source || window.liveMusic) &&
-    !reduceMotion.matches &&
+    (!reduceMotion.matches || !window.guestMode) &&
     $("lighting").value !== "classic"
   ) {
     window.lightShow(
@@ -666,9 +667,12 @@ function animate(time) {
       hit,
       $("lighting").value === "fog",
       {
-        ...(window.remoteCue || showState()),
+        ...(window.guestMode
+          ? { frame: window.lxFrame, hostTime: lxTime() }
+          : showState()),
+        staticView: reduceMotion.matches,
         flash: $("flashes").checked,
-        desk: deskState(),
+        desk: window.guestMode ? null : deskState(),
       },
     );
   }
@@ -685,9 +689,7 @@ function resetLights() {
 }
 $("lighting").onchange = resetLights;
 $("showOptions").onclick = () => $("showDialog").showModal();
-$("operator").onchange = () =>
-  ($("showOptions").textContent =
-    $("operator").selectedOptions[0].text + " • Settings");
+$("operator").onchange = () => ($("showOptions").textContent = "LX desk");
 reduceMotion.addEventListener("change", resetLights);
 resetLights();
 requestAnimationFrame(animate);
@@ -818,11 +820,12 @@ function showState() {
   return {
     style,
     flash,
+    rate: deck.rate / period,
     grid:
       (t - origin) / period +
       loops * Math.max(4, 4 * Math.round(buffer.duration / period / 4)),
-    until: next - t,
-    since: t - prior,
+    until: (next - t) / deck.rate,
+    since: (t - prior) / deck.rate,
     relative,
   };
 }

@@ -47,16 +47,20 @@
     if ($("operator").value !== style) {
       $("operator").value = style;
       $("operator").onchange();
+      permissions();
     }
   }
   function permissions() {
     const allowed = operator === me;
     $("operator").disabled = !allowed;
+    $("lxMidi").hidden = $("lxCompact").hidden = !allowed;
+    if (!allowed) {
+      $("showDialog").classList?.remove("compact");
+      $("lxCompact").textContent = "Compact";
+    }
     $("lightDesk").disabled = !allowed;
     $("lighting").disabled = !allowed || reduceMotion.matches;
-    $("showOptions").textContent = allowed
-      ? $("operator").selectedOptions[0].text + " • Settings"
-      : "Flash settings";
+    $("showOptions").textContent = allowed ? "LX desk" : "Flash settings";
   }
   reduceMotion.addEventListener("change", permissions);
   const styles = ["bounce", "shuffle", "pump"],
@@ -141,6 +145,7 @@
         btn.textContent = p.id === me ? "Take lights" : "Give lights";
         btn.onclick = () => {
           operator = p.id;
+          window.releaseHits?.(true);
           permissions();
           renderRoster();
         };
@@ -198,9 +203,23 @@
     if (link?.open && !(link.dataChannel?.bufferedAmount > 32000))
       link.send(data);
   }
+  // Estimate host clock offset with the lowest round-trip sample in a
+  // rolling window. Lighting frames use host monotonic time, not wall time.
+  const seconds = () =>
+    globalThis.performance?.now() / 1000 || Date.now() / 1000;
+  let nextProbe = 0;
+  const samples = [];
+  window.sendLX = () => {
+    if (!live || operator !== me) return;
+    if (joining) send(upstream, { pose: self(), lights: lights() });
+  };
   function tick() {
     if (!live) return;
     if (joining) {
+      if (seconds() >= nextProbe) {
+        send(upstream, { probe: seconds() });
+        nextProbe = seconds() + (samples.length < 4 ? 0.35 : 3);
+      }
       send(upstream, {
         pose: self(),
         lights: operator === me ? lights() : null,
@@ -209,15 +228,14 @@
     }
     showPlayers([self(), ...Array.from(links.values(), (v) => v.player)]);
     const onAir = !!source && (window.audibleMix?.() ?? true);
-    const cue = onAir ? showState() : {};
-    delete cue.flash;
+
     const packet = {
       equipment: window.mixerState?.(),
       venue: window.venueKey,
       players,
       operator,
       lights: lights(),
-      cue,
+      frame: onAir ? window.lxFrame : null,
       playing: onAir,
       title: onAir ? $("name").textContent.slice(0, 72) : "DJ stream",
       crowd: people,
@@ -276,6 +294,10 @@
     const entry = { link, player: { ...self(), name: "Guest", id: link.peer } };
     links.set(link.peer, entry);
     link.on("data", (v) => {
+      if (Number.isFinite(v?.probe)) {
+        send(link, { echo: v.probe, host: seconds() });
+        return;
+      }
       const p = pose(link.peer, v?.pose);
       if (!p) return;
       p.name = entry.alias ??= p.name;
@@ -292,6 +314,7 @@
       entry.call?.close();
       if (operator === link.peer) {
         operator = me;
+        window.releaseHits?.(true);
         permissions();
       }
       tick();
@@ -303,7 +326,25 @@
     tick();
   }
   function receive(packet) {
-    if (!packet || !Array.isArray(packet.players)) return;
+    if (!packet) return;
+    if (Number.isFinite(packet.echo) && Number.isFinite(packet.host)) {
+      const now = seconds(),
+        rt = now - packet.echo;
+      if (rt >= 0 && rt < 2) {
+        samples.push({ rt, offset: packet.host - (now + packet.echo) / 2 });
+        if (samples.length > 12) samples.shift();
+        const best = samples.reduce((a, b) => (a.rt < b.rt ? a : b));
+        window.lxOffset = best.offset;
+        window.lxLatency = Math.min(0.25, best.rt / 2);
+      }
+      return;
+    }
+    if (packet.frame && Number.isFinite(packet.frame.now)) {
+      window.lxOffset ??= packet.frame.now - seconds();
+      window.lxFrame = packet.frame;
+    } else if (packet.frame === null) window.lxFrame = null;
+    if (!Array.isArray(packet.players)) return;
+    const handoff = operator !== packet.operator;
     window.switchClub?.(packet.venue);
     window.receiveMixer?.(packet.equipment);
     if (operator !== packet.operator) {
@@ -311,14 +352,7 @@
       permissions();
       if ($("players").open) renderRoster();
     }
-    if (operator !== me) applyLights(packet.lights);
-    // Flash consent belongs to each device. Never accept it over the wire.
-    window.remoteCue = {
-      ...packet.cue,
-      until: packet.cue?.until ?? Infinity,
-      since: packet.cue?.since ?? Infinity,
-      style: $("operator").value,
-    };
+    if (operator !== me || handoff) applyLights(packet.lights);
     showPlayers(
       packet.players
         .slice(0, 8)
@@ -442,10 +476,7 @@
       $(id).hidden = true;
     $("crowd").disabled = true;
     $("leave").textContent = "Leave party";
-    $("lightDesk").disabled =
-      $("lighting").disabled =
-      $("operator").disabled =
-        true;
+    permissions();
     move(Math.random() * 4 - 2, 9 + Math.random() * 5);
     $("party").showModal();
   } else {
@@ -457,4 +488,17 @@
     peer?.destroy();
   });
   setInterval(tick, 100);
+  if (!joining)
+    setInterval(() => {
+      if (
+        !live ||
+        !source ||
+        !window.lxFrame ||
+        !links.size ||
+        window.audibleMix?.() === false
+      )
+        return;
+      for (const { link } of links.values())
+        send(link, { frame: window.lxFrame });
+    }, 50);
 })();
