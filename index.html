@@ -474,9 +474,10 @@
       <p>
         Connect a USB MIDI controller in a Web MIDI browser. Select a control,
         press Learn, then move a knob or press a pad. Use absolute CC controls,
-        pitch bend or note buttons.
+        pitch bend or note buttons. Mappings save automatically in this browser.
       </p>
       <select id="targetControl" aria-label="Mixer control"></select
+      ><button id="connectMidi" hidden>Connect MIDI</button
       ><button id="learn">Learn</button><button id="unmap">Unmap</button>
       <p id="midiStatus" role="status"></p>
     </dialog>

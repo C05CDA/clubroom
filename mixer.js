@@ -500,7 +500,37 @@ if (DJ) {
     (el) => DJ || el.closest("#lightDesk"),
   );
   const chooser = $("targetControl");
+  const storageKey = "clubroom.midi.v1";
+  // Keep unavailable DJ targets when a guest edits lighting mappings.
+  const targets = new Map(controls.map((el) => [el.id, el]));
   const bindings = new Map();
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    if (Array.isArray(saved))
+      for (const pair of saved)
+        if (
+          Array.isArray(pair) &&
+          pair.every((v) => typeof v === "string") &&
+          pair.length === 2
+        )
+          bindings.set(pair[0], pair[1]);
+  } catch {}
+  function persist() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...bindings]));
+      return " • Saved on this browser";
+    } catch {
+      return " • Session only (storage unavailable)";
+    }
+  }
+  function refreshOptions() {
+    for (const option of chooser.options) {
+      const mapped = [...bindings.values()].includes(option.value);
+      option.textContent =
+        targets.get(option.value).dataset.midi + (mapped ? " ✓" : "");
+    }
+    $("connectMidi").hidden = !!access || !bindings.size;
+  }
   let access,
     learning = false;
   for (const el of controls) chooser.add(new Option(el.dataset.midi, el.id));
@@ -509,7 +539,7 @@ if (DJ) {
     const type = status & 240;
     const pitch = type === 224;
     if (type === 128 || (type === 144 && !value)) {
-      const btn = bindings.get(144 + (status & 15) + "-" + key);
+      const btn = targets.get(bindings.get(144 + (status & 15) + "-" + key));
       if (
         btn &&
         !btn.matches(":disabled") &&
@@ -528,19 +558,21 @@ if (DJ) {
             ? "Move an absolute CC fader"
             : "Press a MIDI note button",
         );
-      for (const [k, v] of bindings) if (v === el) bindings.delete(k);
-      bindings.set(address, el);
+      for (const [k, v] of bindings) if (v === el.id) bindings.delete(k);
+      bindings.set(address, el.id);
+      refreshOptions();
       learning = false;
       msg(
         el.dataset.midi +
           " mapped • channel " +
           ((status & 15) + 1) +
           ", " +
-          key,
+          key +
+          persist(),
       );
       return;
     }
-    const el = bindings.get(address);
+    const el = targets.get(bindings.get(address));
     if (!el || el.matches(":disabled")) return;
     if (type === 144 && ["laserHit", "white", "lxStrobe"].includes(el.id))
       el.onkeydown({ key: "Enter" });
@@ -555,13 +587,26 @@ if (DJ) {
   }
   $("midi").onclick = () => {
     $("mapping").showModal();
-    msg("Choose a control and press Learn. Mappings last until reload.");
+    refreshOptions();
+    msg(
+      bindings.size && !access
+        ? "Connect to use saved mappings."
+        : "Choose a control and press Learn. ✓ marks mapped controls.",
+    );
   };
   $("lxMidi").onclick = () => {
     $("midi").onclick();
     chooser.value = "lxPad0";
   };
-  $("learn").onclick = async () => {
+  $("learn").onclick = () => {
+    learning = true;
+    connect();
+  };
+  $("connectMidi").onclick = () => {
+    learning = false;
+    connect();
+  };
+  async function connect() {
     if (!navigator.requestMIDIAccess)
       return msg("Web MIDI unavailable. Try desktop Chrome or Edge.");
     try {
@@ -575,18 +620,26 @@ if (DJ) {
             : "Waiting for a MIDI device…",
         );
       };
-      learning = true;
+      refreshOptions();
       access.onstatechange = attach;
       attach();
     } catch {
       msg("MIDI unavailable. Check site permissions.");
     }
-  };
+  }
+  // Reconnect silently only when the user has already granted access.
+  if (bindings.size && navigator.permissions && navigator.requestMIDIAccess)
+    navigator.permissions
+      .query({ name: "midi", sysex: false })
+      .then((permission) => {
+        if (permission.state === "granted" && !access && !learning) connect();
+      })
+      .catch(() => {});
   $("unmap").onclick = () => {
-    for (const [k, v] of bindings)
-      if (v.id === chooser.value) bindings.delete(k);
+    for (const [k, v] of bindings) if (v === chooser.value) bindings.delete(k);
     learning = false;
-    msg("Mapping cleared");
+    refreshOptions();
+    msg("Mapping cleared" + persist());
   };
   $("mapping").onclose = () => (learning = false);
 }

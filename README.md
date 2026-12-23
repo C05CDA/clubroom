@@ -52,7 +52,7 @@ Open **DJ booth** to face the crowd. Guests see your avatar behind the decks. Yo
 
 ### MIDI Learn
 
-In a desktop Web MIDI browser (Chrome or Edge), connect a controller and open MIDI Learn. Choose a target, press Learn, grant permission and move one hardware control. Repeat for each target. Absolute CC and 14-bit pitch bend map to faders and knobs. Note-on messages map to buttons. Mappings last until reload. No SysEx, proprietary HID, scratch wheels, LED feedback or model-specific profiles are provided. A controller needs to expose compatible MIDI messages to the browser. Physical hardware compatibility has not been verified.
+In a desktop Web MIDI browser (Chrome or Edge), connect a controller and open MIDI Learn. Choose a target, press Learn, grant permission and move one hardware control. Repeat for each target. Absolute CC and 14-bit pitch bend map to faders and knobs. Note-on messages map to buttons. Mappings persist in this browser until unmapped or site data is cleared. Use Connect MIDI if permission is needed again. No SysEx, proprietary HID, scratch wheels, LED feedback or model-specific profiles are provided. A controller needs to expose compatible MIDI messages to the browser. Physical hardware compatibility has not been verified.
 
 ### Lighting desk
 
@@ -61,7 +61,7 @@ Choose **Live show** or **Live show + fog** and open **LX desk** while playing m
 - Launch scenes with **1–8** instantly, on the next beat or on the next four-beat bar. A dashed border marks a queued scene. Timing follows the leading deck's beat grid. Use **Beat here** to correct its downbeat.
 - Set movement, palette, speed, beam spread, fade speed and group levels. Drag on **Aim** to steer the heads. **Store** followed by a pad saves a look on this browser. Master blackout and temporary effects stay out of saved looks.
 - Hold **White** or **Laser** for an accent. **G** fires fog, **B** toggles blackout and **R** returns to automatic choreography. **Compact** keeps the pads on screen. Keyboard shortcuts work inside the desk.
-- **MIDI Learn** maps note buttons and absolute faders to LX controls. White and Laser release on note-off. Mappings last until reload.
+- **MIDI Learn** maps note buttons and absolute faders to LX controls. White, Laser and Strobe release on note-off. Lighting mappings persist alongside mixer mappings.
 - Hold **Strobe** for as long as needed and release to stop. Only automated cues have a 28-second cooldown. The first visit asks about flashes. Change the choice later in the expanded LX desk.
 - **Blackout** reveals independent switches for heads, wash, lasers and fog. Leaving blackout clears the switches. Flashing lights may trigger seizures. Each viewer chooses whether to see strobes and blinders on their own device. Reduced motion keeps the show static.
 
