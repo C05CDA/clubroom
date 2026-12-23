@@ -1,3 +1,4 @@
+import { crowd } from "./crowd.mjs";
 import { forest } from "./forest.js";
 import { hardware } from "./hardware.js";
 let animateHardware;
@@ -48,6 +49,7 @@ function material(r) {
   return new T.ShaderMaterial({
     uniforms: {
       music: { value: rhythm },
+      clock: { value: 0 },
       wash: { value: wash },
       effects: { value: effects },
       gels: { value: gels },
@@ -60,6 +62,10 @@ function material(r) {
     },
     vertexShader: `
 
+ #ifdef USE_INSTANCING
+ attribute vec4 action;
+ uniform float clock;
+ #endif
  attribute vec4 paint;
  attribute vec3 motion; attribute float pivot;
  uniform vec3 music;
@@ -67,28 +73,56 @@ function material(r) {
  void main(){
  pos=(modelMatrix*vec4(position,1.)).xyz;norm=mat3(modelMatrix)*normal;pigment=paint;
  vec3 point=position;
+ #ifdef USE_INSTANCING
+   float phase=action.x;
+   float walk=action.y;
+   float dance=action.z;
+   float chat=action.w;
+   float stride=sin(clock*6.2+phase);
+   float breath=sin(clock*2.15+phase);
+   float nod=sin(clock*4.4+phase)*smoothstep(.0,.65,breath);
+   float weight=smoothstep(.55,1.4,position.y);
+   point.y+=abs(stride)*walk*.045+weight*(breath*.012+nod*.023*chat);
+   point.x+=weight*(breath*.028+walk*stride*.028);
+   if(motion.z!=0.){
+     float gesture=.5+.5*sin(clock*3.1+phase+motion.z);
+     float lift=chat*smoothstep(-.1,.8,sin(clock*1.1+phase+motion.z))*(.48+.38*gesture);
+     float a=motion.z*stride*walk*.48+lift;
+     vec2 arm=position.yz-vec2(1.46,0.);
+     point.yz+=mat2(cos(a),sin(a),-sin(a),cos(a))*arm-arm;
+   }else if(position.y<1.01 && motion.x>0.){
+     float a=-sign(position.x)*stride*walk*.42;
+     vec2 leg=position.yz-vec2(.99,0.);
+     point.yz+=mat2(cos(a),sin(a),-sin(a),cos(a))*leg-leg;
+   }
  // Phase varies by person. Feet stay grounded while legs bend and shoulders sway.
  if(motion.x>0.){
-   float phase=motion.x;
+
    float t=music.x;
-   float drive=clamp(music.z*1.35,0.,1.);
-   float hit=music.y*(.56+.42*sin(phase));
+   float drive=clamp(music.z*1.35,0.,1.)*dance;
+   float hit=dance*music.y*(.56+.42*sin(phase));
    float groove=t*(3.13+step(3.,phase)*1.57)+phase;
    float stepSide=sin(groove)*drive;
    float high=smoothstep(.35,.91,sin(t*.81+phase*4.))*drive;
    float hop=max(0.,sin(groove*2.))*high*.13;
    float weight=clamp(position.y/max(.1,motion.y-.68),0.,1.);
    point.y+=hop-weight*(hit*.14+abs(stepSide)*.067);
-   point.x+=weight*(stepSide*.18+hit*.06);
+   point.x+=weight*(stepSide*.12+hit*.06);
    point.z+=weight*(cos(groove)*.094*drive);
    if(motion.z!=0.){
      float lift=smoothstep(.05,.87,sin(t*1.1+phase*2.+motion.z))*drive;
      float angle=motion.z*(.16+lift*2.22+hit*.48+high*.38);
      vec2 local=position.xy-vec2(pivot,motion.y-.19);
      point.xy+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*local-local;
-     point.z+=local.y*.52*stepSide;
+     // Lift hands forward to keep elbows inside each dancer's space.
+     point.x+=sin(angle)*local.y*.53;
+     point.z+=local.y*(.52*stepSide+.75*abs(sin(angle)));
    }
  }
+ point=(instanceMatrix*vec4(point,1.)).xyz;
+ pos=point;
+ norm=mat3(instanceMatrix)*normal;
+ #endif
  vec4 p=projectionMatrix*modelViewMatrix*vec4(point,1.);
  gl_Position=p;
  }`,
@@ -354,7 +388,7 @@ function relay(r) {
     );
   sign("R E L A Y", 0, 4, 0.65, 4.6);
 }
-function arches(r, count) {
+function arches(r) {
   for (const { x, y, z, axis, zone, channel } of r.fills) {
     const first = pieces.length;
     const size = zone === "bar" ? 1 : 0.74;
@@ -529,14 +563,6 @@ function arches(r, count) {
         0x267558,
       );
   }
-  for (let i = 0; i < count * 12; i++)
-    person(
-      -32.8 + random(i + 12) * 3,
-      1.68,
-      31 + random(i + 41) * 12,
-      0,
-      810 + i,
-    );
   for (let i = 0; i < 4; i++) {
     const x = -2.7 + i * 2.7;
     box(x, 0.34, 50.7, 1.55, 0.085, 0.79, steel);
@@ -552,14 +578,6 @@ function arches(r, count) {
       26 + random(i + 80) * 20,
       ivory,
       1,
-    );
-  for (let i = 0; i < count * 30; i++)
-    person(
-      -4.5 + random(i + 200) * 9,
-      1.71,
-      32 + random(i + 70) * 11,
-      0,
-      500 + i,
     );
 }
 function bloom() {
@@ -604,7 +622,7 @@ function bloom() {
     }
   }
 }
-function venue(r, count) {
+function venue(r) {
   const { w, d, h, span, sy, sz, id } = r;
   const seated = !!r.rise,
     outside = false,
@@ -625,23 +643,6 @@ function venue(r, count) {
   box(0, 1.81, 2.8, stage * 0.31, 0.07, 0.07, theme[1], 1);
   if (r.forest) {
     bloom();
-    const groups = [
-      [9.6, 13],
-      [9.2, 18.3],
-      [10, 17.8],
-      [-7.4, 26.2],
-      [-7.7, 27.1],
-      [5, 26],
-      [4.4, 27],
-      [-9, 31.8],
-      [8, 29.9],
-      [-8.9, 32.8],
-    ];
-    groups
-      .slice(0, Math.round(groups.length * count))
-      .forEach(([x, z], i) =>
-        person(x, 1.58 + random(i + 3) * 0.2, z, 0, 700 + i),
-      );
   } else if (!r.hall)
     for (let j = -13; j <= 13; j++) {
       let height = (1.74 + 1.31 * Math.cos(j * 0.53) + random(j) * 0.9) * scale;
@@ -711,26 +712,20 @@ function venue(r, count) {
       }
     }
   }
-  for (let i = 0; i < count * (r.forest ? 150 : 320); i++) {
-    const x = (random(i + 47) - 0.5) * w * 0.92,
-      z = sz + 1.6 + random(i * 37) * (d - sz - 2);
-    if (z < 5.7 && Math.abs(Math.abs(x) - 3.35) < 1.32) continue;
-    if (Math.abs(x) > 1.24) person(x, 1.44 + random(i * 17) * 0.37, z, 0, i);
-  }
 }
 const shirts = [0x342057, 0x222141, 0x82324f, 0x245066, 0x24172d];
-function person(x, y, z, base, i) {
-  if (!base) {
-    add(
-      new T.CircleGeometry(0.36, 8).rotateX(-Math.PI / 2).scale(0.77, 1, 1.4),
-      x,
-      0.008,
-      z,
-      0x21172c,
-    );
-    dancer = [0.1 + random(x + z) * 6.28, y, 0];
-  }
-  if (base) dancer = [-0.1 - random(x * 11 + z) * 6.28, y, z];
+function person(i) {
+  const x = 0,
+    y = 1.65,
+    z = 0;
+  add(
+    new T.CircleGeometry(0.36, 8).rotateX(-Math.PI / 2).scale(0.77, 1, 1.4),
+    x,
+    0.008,
+    z,
+    0x21172c,
+  );
+  dancer = [1, y, 0];
   const col = shirts[i % 5];
   add(new T.IcosahedronGeometry(0.137), x, y, z, 0x71434c);
   add(
@@ -740,16 +735,96 @@ function person(x, y, z, base, i) {
     z + 0.01,
     i % 3 ? black : 0x492b41,
   );
-  if (base) dancer = null;
+
   add(new T.CylinderGeometry(0.217, 0.146, 0.56, 6), x, y - 0.414, z, col);
-  if (base === 0)
-    for (let side of sides) {
-      dancer[2] = 0;
-      box(x + side * 0.093, (y - 0.66) / 2, z, 0.149, y - 0.66, 0.17, black);
-      dancer[2] = side;
-      box(x + side * 0.241, y - 0.464, z, 0.091, 0.549, 0.117, col);
-    }
+  for (let side of sides) {
+    dancer[2] = 0;
+    box(x + side * 0.093, (y - 0.66) / 2, z, 0.149, y - 0.66, 0.17, black);
+    dancer[2] = side;
+    box(x + side * 0.241, y - 0.464, z, 0.091, 0.549, 0.117, col);
+  }
   dancer = null;
+}
+// One instanced draw per shirt colour, including the contact shadows.
+let updateCrowd = () => {};
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+function buildCrowd(r, count, paint) {
+  const world = crowd(r, count),
+    batches = [];
+  const model = new T.Object3D();
+  for (let i = 0; i < shirts.length; i++) {
+    const group = world.people.filter((p) => p.i % shirts.length === i);
+    if (!group.length) continue;
+    pieces = [];
+    person(i);
+    const geom = mergeGeometries(pieces);
+    const action = new T.InstancedBufferAttribute(
+      new Float32Array(group.length * 4),
+      4,
+    );
+    geom.setAttribute("action", action);
+    const mesh = new T.InstancedMesh(geom, paint, group.length);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    batches.push({ mesh, group, action });
+  }
+  let last = -Infinity;
+  updateCrowd = () => {
+    if (!batches.length) return;
+    const time = window.lxTime?.() ?? performance.now() / 1000;
+    if (time - last < 1 / 45 && time >= last) return;
+    const snap = time < last || time - last > 0.5;
+    const ease = snap ? 1 : 1 - Math.exp(-12 * (time - last));
+    last = time;
+    const blockers = [
+      camera.position,
+      ...Array.from(avatars.values(), (a) => a.p),
+    ];
+    world.update(still.matches ? 0 : time, blockers);
+    paint.uniforms.clock.value = still.matches ? 0 : time;
+    for (const { mesh, group, action } of batches) {
+      group.forEach((p, j) => {
+        const pose = (p.pose ??= {
+          x: p.x,
+          z: p.z,
+          yaw: p.yaw,
+          dance: 0,
+          chat: 0,
+        });
+        const delta = p.yaw - pose.yaw;
+        pose.yaw += ease * Math.atan2(Math.sin(delta), Math.cos(delta));
+        pose.x += (p.x - pose.x) * ease;
+        pose.z += (p.z - pose.z) * ease;
+        pose.dance += (+(p.activity === "dance") - pose.dance) * ease;
+        const speaking =
+          p.activity === "talk" &&
+          Math.sin(time * 0.91 + (p.i >> 1)) * p.side > 0;
+        pose.chat +=
+          ((speaking
+            ? 1
+            : p.activity === "bar" || p.activity === "talk"
+              ? 0.32
+              : 0) -
+            pose.chat) *
+          ease;
+        action.setXYZW(
+          j,
+          0.1 + random(p.i + 13) * 6.28,
+          still.matches ? 0 : p.walk,
+          pose.dance,
+          pose.chat,
+        );
+        model.position.set(pose.x, 0, pose.z);
+        model.rotation.y = pose.yaw;
+        model.scale.set(1, 0.9 + random(p.i + 5) * 0.2, 1);
+        model.updateMatrix();
+        mesh.setMatrixAt(j, model.matrix);
+      });
+      action.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
+    }
+    dirty = true;
+  };
+  updateCrowd();
 }
 // Render the final camera and music state only once per animation frame.
 let dirty = false;
@@ -778,6 +853,7 @@ window.pulse = (time, hit, energy) => {
 window.build = (r, mode, count) => {
   if (scene)
     scene.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
       o.geometry?.dispose();
       o.material?.map?.dispose();
       o.material?.dispose();
@@ -803,12 +879,9 @@ window.build = (r, mode, count) => {
       }
     }
   }
-  if (r.arches) arches(r, count);
+  if (r.arches) arches(r);
   else if (r.hall) relay(r);
-  venue(
-    r.forest ? { ...r, w: 16, d: 21 } : r.hall ? { ...r, d: r.hall } : r,
-    count,
-  );
+  venue(r.forest ? { ...r, w: 16, d: 21 } : r.hall ? { ...r, d: r.hall } : r);
   // Cull distant sections of the audience outside the camera frustum.
   const chunks = new Map();
   for (const g of pieces) {
@@ -829,6 +902,7 @@ window.build = (r, mode, count) => {
     geometry.boundingSphere.radius += 0.7;
     scene.add(new T.Mesh(geometry, paint));
   }
+  buildCrowd(r, count, paint);
   pieces = null;
 };
 function resize() {
@@ -975,6 +1049,7 @@ window.syncPeople = (list, dj, op) => {
 let stride = 0;
 window.updateGuests = (dt, hit, energy) => {
   stride += dt;
+  updateCrowd();
   const equipment = camera.position.z < 6 && window.mixerState?.();
   if (equipment && camera.position.z < 6) {
     animateHardware(equipment, dt);

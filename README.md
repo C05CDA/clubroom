@@ -76,3 +76,9 @@ There is no TURN relay included. Some NATs, corporate networks and VPNs prevent 
 ## Development
 
 Run `npm ci`, `npm run build`, `node test.mjs`, then `python -m http.server 8080`. Use localhost or HTTPS. Generated room.js and engine.wasm are committed for direct Pages deployment. The vendored PeerJS browser bundle is from peerjs 1.5.5 under the MIT license. Spatial rendering and club art are adapted from [Soundroom](https://github.com/C05CDA/soundroom).
+
+### Crowd routines
+
+NPCs share a room clock and follow staggered 80–120 minute schedules. Friends meet twice per cycle, with separate trips to the bar roughly every 40–60 minutes where available. Relay and Arches include one washroom visit per cycle. Pulse uses floor breaks and conversation spots, and Afterglow includes the forest bar and campfire. Routines start in progress.
+
+The crowd slider stays local. Nearby people make room for players, so exact positions can differ slightly across clients. Reduced motion freezes the routines.

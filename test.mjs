@@ -153,3 +153,35 @@ assert.equal(manual(70.01, true, false).rig, false);
 assert.equal(manual(70.02, true, true, false, true).pulse, 1);
 assert.equal(manual(70.03, false, false, false, true).rig, false);
 console.log("Held strobe, blackout, release, retrigger and opt-out passed.");
+
+import { crowd } from "./crowd.mjs";
+const appSource = await readFile("app.js", "utf8");
+const venues = runInNewContext(
+  appSource.split("window.venueKey =")[0] + "\nclubs",
+);
+for (const r of Object.values(venues)) {
+  const simulation = crowd(r, 1);
+  assert.equal(crowd(r, 0).update(0).length, 0);
+  const seen = new Set();
+  for (let time = 0; time < 7400; time += 67) {
+    const people = simulation.update(time, [{ x: 0, z: 13 }]);
+    for (const a of people) {
+      seen.add(a.activity);
+      assert(simulation.clear(a.x, a.z), r.name + " obstacle");
+      for (const e of a.events)
+        assert.notEqual(e.nodes, null, r.name + " unreachable destination");
+      for (let j = 0; j < a.i; j++) {
+        const b = people[j];
+        assert(
+          (a.x - b.x) ** 2 + (a.z - b.z) ** 2 >= 0.74 ** 2,
+          r.name + " spacing",
+        );
+      }
+    }
+  }
+  for (const activity of ["dance", "walk", "talk", "rest"])
+    assert(seen.has(activity));
+  assert.equal(seen.has("bar"), !!(r.hall || r.forest));
+  assert.equal(seen.has("wc"), !!r.hall);
+}
+console.log("Venue routines, routes and crowd spacing passed.");
